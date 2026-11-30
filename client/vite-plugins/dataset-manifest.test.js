@@ -11,9 +11,9 @@ import {
   writeManifest,
 } from "./dataset-manifest.js";
 
-// ─── normalizePeriod ──────────────────────────────────────────────────────────
+// ─── normalizePeriod: accepted spellings ──────────────────────────────────────
 
-test("normalizePeriod – single-month abbreviation", () => {
+test("normalizePeriod – single month uses the full month name as the label", () => {
   assert.deepEqual(normalizePeriod("Aug2025"), {
     key: "Aug2025",
     label: "August 2025",
@@ -21,15 +21,24 @@ test("normalizePeriod – single-month abbreviation", () => {
   });
 });
 
-test("normalizePeriod – Aug and August produce the same canonical key", () => {
-  assert.equal(normalizePeriod("Aug2025").key, normalizePeriod("August2025").key);
+test("normalizePeriod – every standard 3-letter abbreviation is accepted", () => {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  months.forEach((month, i) => {
+    const result = normalizePeriod(`${month}2026`);
+    assert.equal(result.key, `${month}2026`);
+    assert.equal(result.sortKey, `2026-${String(i + 1).padStart(2, "0")}`);
+  });
 });
 
-test("normalizePeriod – Apr and April produce the same canonical key", () => {
-  assert.equal(normalizePeriod("Apr2026").key, normalizePeriod("April2026").key);
+test("normalizePeriod – the key is always identical to the period in the filename", () => {
+  for (const period of ["May2026", "FebMar2025", "AugSepOct2025", "AugSep2026"]) {
+    assert.equal(normalizePeriod(period).key, period);
+  }
 });
 
-test("normalizePeriod – multi-month FebMar2025", () => {
+// ─── normalizePeriod: labels ──────────────────────────────────────────────────
+
+test("normalizePeriod – two months are labelled as a range", () => {
   assert.deepEqual(normalizePeriod("FebMar2025"), {
     key: "FebMar2025",
     label: "Feb-Mar 2025",
@@ -37,18 +46,45 @@ test("normalizePeriod – multi-month FebMar2025", () => {
   });
 });
 
-test("normalizePeriod – three-month AugSeptOct2025", () => {
-  assert.deepEqual(normalizePeriod("AugSeptOct2025"), {
-    key: "AugSeptOct2025",
-    label: "Aug-Sept-Oct 2025",
+test("normalizePeriod – three months are labelled first-last (AugSepOct2025 → Aug-Oct 2025)", () => {
+  assert.deepEqual(normalizePeriod("AugSepOct2025"), {
+    key: "AugSepOct2025",
+    label: "Aug-Oct 2025",
     sortKey: "2025-08",
   });
 });
 
-test("normalizePeriod – Sep stays distinct from Sept; Sept and September collapse", () => {
-  assert.equal(normalizePeriod("Sep2025").key, "Sep2025");
-  assert.equal(normalizePeriod("Sept2025").key, "Sept2025");
-  assert.equal(normalizePeriod("September2025").key, "Sept2025");
+test("normalizePeriod – four or more months are also labelled first-last", () => {
+  assert.equal(normalizePeriod("JanFebMarApr2026").label, "Jan-Apr 2026");
+});
+
+test("normalizePeriod – AugSep2026 label is Aug-Sep 2026", () => {
+  assert.equal(normalizePeriod("AugSep2026").label, "Aug-Sep 2026");
+});
+
+// ─── normalizePeriod: rejected spellings ──────────────────────────────────────
+
+test("normalizePeriod – full month names are rejected", () => {
+  assert.equal(normalizePeriod("August2025"), null);
+  assert.equal(normalizePeriod("April2026"), null);
+  assert.equal(normalizePeriod("FebruaryMarch2025"), null);
+});
+
+test("normalizePeriod – Sept and September are rejected (only Sep is standard)", () => {
+  assert.equal(normalizePeriod("Sept2025"), null);
+  assert.equal(normalizePeriod("September2025"), null);
+  assert.equal(normalizePeriod("AugSeptOct2025"), null);
+});
+
+test("normalizePeriod – wrong capitalisation is rejected", () => {
+  assert.equal(normalizePeriod("aug2025"), null);
+  assert.equal(normalizePeriod("AUG2025"), null);
+  assert.equal(normalizePeriod("augSep2025"), null);
+});
+
+test("normalizePeriod – object-prototype names are not treated as months", () => {
+  assert.equal(normalizePeriod("constructor2025"), null);
+  assert.equal(normalizePeriod("toString2025"), null);
 });
 
 test("normalizePeriod – unknown token returns null", () => {
@@ -96,25 +132,35 @@ test("buildManifest – discovers states and periods, sorted chronologically", (
   }
 });
 
-test("buildManifest – normalizes April2026 → Apr2026 and stores original filename", () => {
-  const root = makeFixture({
-    NJ: ["Crawl_Data_NJ - April2026.parquet"],
-  });
+test("buildManifest – keeps the original filename and a first-last label for 3 months", () => {
+  const root = makeFixture({ CA: ["Crawl_Data_CA - AugSepOct2025.parquet"] });
   try {
-    const m = buildManifest(root);
-    assert.equal(m.periodsByState.NJ[0].key, "Apr2026");
-    assert.equal(m.periodsByState.NJ[0].file, "Crawl_Data_NJ - April2026.parquet");
+    const p = buildManifest(root).periodsByState.CA[0];
+    assert.equal(p.key, "AugSepOct2025");
+    assert.equal(p.label, "Aug-Oct 2025");
+    assert.equal(p.file, "Crawl_Data_CA - AugSepOct2025.parquet");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("buildManifest – throws on duplicate canonical key within a state", () => {
+test("buildManifest – skips non-standard month spellings with a warning", () => {
   const root = makeFixture({
-    CA: ["Crawl_Data_CA - Aug2025.parquet", "Crawl_Data_CA - August2025.parquet"],
+    CA: [
+      "Crawl_Data_CA - May2025.parquet",
+      "Crawl_Data_CA - April2026.parquet",
+      "Crawl_Data_CA - AugSeptOct2025.parquet",
+    ],
   });
   try {
-    assert.throws(() => buildManifest(root), /Duplicate period "Aug2025" in CA/);
+    const m = buildManifest(root);
+    assert.deepEqual(
+      m.periodsByState.CA.map((p) => p.key),
+      ["May2025"],
+    );
+    assert.equal(m.warnings.length, 2);
+    assert.match(m.warnings.join("\n"), /April2026/);
+    assert.match(m.warnings.join("\n"), /AugSeptOct2025/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -150,7 +196,7 @@ test("buildManifest – warns on unrecognized period token and skips it", () => 
   }
 });
 
-test("buildManifest – ignores non-state directories and non-CSV files", () => {
+test("buildManifest – ignores non-state directories and non-parquet files", () => {
   const root = makeFixture({
     CA: ["Crawl_Data_CA - May2025.parquet", "README.md"],
     notes: ["Crawl_Data_XX - May2025.parquet"],
@@ -158,37 +204,6 @@ test("buildManifest – ignores non-state directories and non-CSV files", () => 
   try {
     const m = buildManifest(root);
     assert.deepEqual(m.states, ["CA"]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-// ─── Sep / Sept ───────────────────────────────────────────────────────────────
-
-test("normalizePeriod – AugSep and AugSept keep distinct keys (key mirrors the filename)", () => {
-  assert.equal(normalizePeriod("AugSep2026").key, "AugSep2026");
-  assert.equal(normalizePeriod("AugSep2026").label, "Aug-Sep 2026");
-  assert.equal(normalizePeriod("AugSept2026").key, "AugSept2026");
-  assert.equal(normalizePeriod("AugSept2026").label, "Aug-Sept 2026");
-});
-
-test("buildManifest – AugSep2026.parquet is keyed AugSep2026 and keeps its filename", () => {
-  const root = makeFixture({ CA: ["Crawl_Data_CA - AugSep2026.parquet"] });
-  try {
-    const p = buildManifest(root).periodsByState.CA[0];
-    assert.equal(p.key, "AugSep2026");
-    assert.equal(p.file, "Crawl_Data_CA - AugSep2026.parquet");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("buildManifest – September2025 and Sept2025 in the same state are a duplicate", () => {
-  const root = makeFixture({
-    CA: ["Crawl_Data_CA - September2025.parquet", "Crawl_Data_CA - Sept2025.parquet"],
-  });
-  try {
-    assert.throws(() => buildManifest(root), /Duplicate period "Sept2025" in CA/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -222,7 +237,8 @@ test("buildManifest – ignores files whose state prefix doesn't match the folde
     rmSync(root, { recursive: true, force: true });
   }
 });
-// ─── Raw CSV handling / helpers (parquet migration) ───────────────────────────
+
+// ─── Raw CSV handling / helpers ───────────────────────────────────────────────
 
 test("buildManifest – ignores raw CSVs but warns how to convert them", () => {
   const root = makeFixture({

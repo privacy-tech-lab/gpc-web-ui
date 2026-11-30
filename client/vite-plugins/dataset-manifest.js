@@ -23,37 +23,26 @@ export function parseCrawlFilename(name, ext = ".csv") {
 
 const PNC_PREFIX = "PotentiallyNonCompliantSites";
 
-// Maps any recognized month token (lowercased) to its 1-based month number
-// and a canonical 3-letter form. Aug/August → 8, "Aug"; Sep → 9, "Sep"; Sept/September → 9, "Sept".
-// Sep and Sept are intentionally kept distinct so the key mirrors the filename.
+// Only the standard 3-letter month abbreviations are accepted in filenames, and they are
+// case-sensitive: Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec. "Sept", "April", "aug"
+// and so on are rejected, so every period has exactly one spelling and the period key is
+// always identical to the period in the filename.
 const MONTH_TABLE = {
-  jan: { n: 1, canonical: "Jan", full: "January" },
-  january: { n: 1, canonical: "Jan", full: "January" },
-  feb: { n: 2, canonical: "Feb", full: "February" },
-  february: { n: 2, canonical: "Feb", full: "February" },
-  mar: { n: 3, canonical: "Mar", full: "March" },
-  march: { n: 3, canonical: "Mar", full: "March" },
-  apr: { n: 4, canonical: "Apr", full: "April" },
-  april: { n: 4, canonical: "Apr", full: "April" },
-  may: { n: 5, canonical: "May", full: "May" },
-  jun: { n: 6, canonical: "Jun", full: "June" },
-  june: { n: 6, canonical: "Jun", full: "June" },
-  jul: { n: 7, canonical: "Jul", full: "July" },
-  july: { n: 7, canonical: "Jul", full: "July" },
-  aug: { n: 8, canonical: "Aug", full: "August" },
-  august: { n: 8, canonical: "Aug", full: "August" },
-  sep: { n: 9, canonical: "Sep", full: "September" },
-  sept: { n: 9, canonical: "Sept", full: "September" },
-  september: { n: 9, canonical: "Sept", full: "September" },
-  oct: { n: 10, canonical: "Oct", full: "October" },
-  october: { n: 10, canonical: "Oct", full: "October" },
-  nov: { n: 11, canonical: "Nov", full: "November" },
-  november: { n: 11, canonical: "Nov", full: "November" },
-  dec: { n: 12, canonical: "Dec", full: "December" },
-  december: { n: 12, canonical: "Dec", full: "December" },
+  Jan: { n: 1, abbr: "Jan", full: "January" },
+  Feb: { n: 2, abbr: "Feb", full: "February" },
+  Mar: { n: 3, abbr: "Mar", full: "March" },
+  Apr: { n: 4, abbr: "Apr", full: "April" },
+  May: { n: 5, abbr: "May", full: "May" },
+  Jun: { n: 6, abbr: "Jun", full: "June" },
+  Jul: { n: 7, abbr: "Jul", full: "July" },
+  Aug: { n: 8, abbr: "Aug", full: "August" },
+  Sep: { n: 9, abbr: "Sep", full: "September" },
+  Oct: { n: 10, abbr: "Oct", full: "October" },
+  Nov: { n: 11, abbr: "Nov", full: "November" },
+  Dec: { n: 12, abbr: "Dec", full: "December" },
 };
 
-// Splits "AugSeptOct2025" → ["Aug","Sept","Oct","2025"]. Tokens are uppercase-prefixed
+// Splits "AugSepOct2025" → ["Aug","Sep","Oct"] + year 2025. Tokens are uppercase-prefixed
 // alphabetic runs followed by a single trailing 4-digit year.
 function tokenize(period) {
   const yearMatch = period.match(/(\d{4})$/);
@@ -71,18 +60,18 @@ export function normalizePeriod(period) {
   if (!tokens) return null;
   const months = [];
   for (const token of tokens.monthTokens) {
-    const entry = MONTH_TABLE[token.toLowerCase()];
-    if (!entry) return null;
-    months.push(entry);
+    if (!Object.hasOwn(MONTH_TABLE, token)) return null;
+    months.push(MONTH_TABLE[token]);
   }
   if (months.length === 0) return null;
-  const canonicalKey = months.map((m) => m.canonical).join("") + tokens.year;
+  const key = months.map((m) => m.abbr).join("") + tokens.year;
+  // One month: "April 2026". Two or more months: first-last range, e.g. AugSepOct2025 → "Aug-Oct 2025".
   const label =
     months.length === 1
       ? `${months[0].full} ${tokens.year}`
-      : `${months.map((m) => m.canonical).join("-")} ${tokens.year}`;
+      : `${months[0].abbr}-${months.at(-1).abbr} ${tokens.year}`;
   const sortKey = `${tokens.year}-${String(months[0].n).padStart(2, "0")}`;
-  return { key: canonicalKey, label, sortKey };
+  return { key, label, sortKey };
 }
 
 export function buildManifest(publicDir) {
