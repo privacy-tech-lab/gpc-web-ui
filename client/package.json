@@ -12,8 +12,8 @@
     "add-crawl": "node scripts/add-crawl.mjs"
   },
   "dependencies": {
-    "@vitejs/plugin-rsc": "^0.5.38",
-    "chart.js": "4.6.1",
+    "@vitejs/plugin-rsc": "^0.5.39",
+    "chart.js": "4.6.2",
     "chartjs-plugin-datalabels": "^2.2.0",
     "hyparquet": "^1.33.1",
     "hyparquet-compressors": "^1.1.3",
