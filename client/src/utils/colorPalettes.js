@@ -2,8 +2,11 @@ export const STATUS_COLOR_PALETTES = {
   opted_out: ["#04B90E"],
   did_not_opt_out: ["#F34B4B"],
   invalid_missing: ["#1B7EB5"],
-  invalid: ["#1B7EB5"],
-  not_applicable: ["#9CA2AB"],
+  invalid: ["#7C3AED"],
+  missing: ["#D97706"],
+  not_applicable: ["#1B7EB5"],
+  none: ["#9CA2AB"],
+  other: ["#475569"],
 };
 
 export const LEGACY_COLOR_PALETTE = [

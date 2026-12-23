@@ -56,6 +56,30 @@ function CautionIcon({ size = 14 }) {
   );
 }
 
+function USPSNotice({ marginTop = 16 }) {
+  return (
+    <div
+      role="status"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "8px",
+        marginTop,
+        padding: "8px 12px",
+        background: "#fffbeb",
+        border: "1px solid #fde68a",
+        borderRadius: "8px",
+        fontSize: "13px",
+        color: "#92400e",
+        width: "fit-content",
+      }}
+    >
+      <CautionIcon size={16} />
+      <span>USPS does not impact compliance result.</span>
+    </div>
+  );
+}
+
 function NJIPNotice({ onClick }) {
   return (
     <div
@@ -85,7 +109,7 @@ function NJIPNotice({ onClick }) {
     >
       <CautionIcon size={16} />
       <span>
-        This data was collected with a NJ VPN that has a NY IP.{" "}
+        The NJ/NY data was collected with a NJ VPN that has a NY IP.{" "}
         <span style={{ textDecoration: "underline", fontWeight: "600" }}>
           Click here to learn more.
         </span>
@@ -125,6 +149,11 @@ import { renderJSONCell } from "./utils/renderJSONCell";
 import {
   SCHEMA_CLASSIFICATION_COLUMN,
   getSchemaClassificationForRow,
+  COMPLIANCE_RESULTS,
+  RESULT_MODES,
+  RESULT_MODE_LABELS,
+  getResultForMode,
+  schemaMatchesToken,
 } from "./utils/schemaClassification.js";
 import datasetsManifest from "./generated/datasets.json";
 
@@ -178,6 +207,29 @@ function findPeriod(state, key) {
   );
 }
 
+const TECHNICAL_RESULT_DESCRIPTION =
+  "Result based only on the GPP and OptanonConsent signals, before comparing with the Well-Known file.";
+
+// Synthetic columns computed from the classification cell, not in the data file.
+const COMPLIANCE_RESULT_COLUMN = RESULT_MODE_LABELS[RESULT_MODES.OVERALL];
+const TECHNICAL_RESULT_COLUMN = RESULT_MODE_LABELS[RESULT_MODES.TECHNICAL];
+const RESULT_COLUMN_MODES = {
+  [COMPLIANCE_RESULT_COLUMN]: RESULT_MODES.OVERALL,
+  [TECHNICAL_RESULT_COLUMN]: RESULT_MODES.TECHNICAL,
+};
+const isResultColumn = (column) => column in RESULT_COLUMN_MODES;
+const resultForColumn = (schema, column) => getResultForMode(schema, RESULT_COLUMN_MODES[column]) || "";
+
+// Order of the Compliance Status group in Edit Columns.
+function complianceColumnRank(column) {
+  const lower = column.toLowerCase();
+  if (column === COMPLIANCE_RESULT_COLUMN) return 0;
+  if (column === TECHNICAL_RESULT_COLUMN) return 1;
+  if (lower === SCHEMA_CLASSIFICATION_COLUMN.toLowerCase()) return 2;
+  if (lower === "site is null" || lower === "site_isnull") return 3;
+  return 4;
+}
+
 function getColumnDisplayName(column, friendlyNames) {
   if (column === SCHEMA_CLASSIFICATION_COLUMN) return "Compliance Classification";
   return friendlyNames[column] || column;
@@ -188,6 +240,7 @@ function normalizeKey(str) {
 }
 
 function getColumnDescription(columnKey, friendlyName, descriptions) {
+  if (columnKey === TECHNICAL_RESULT_COLUMN) return TECHNICAL_RESULT_DESCRIPTION;
   if (!descriptions) return "";
 
   const targetKey1 = normalizeKey(columnKey);
@@ -319,6 +372,9 @@ function App() {
   const [descriptionsOfColumns, setDescriptionsOfColumns] = useState({});
   const [headerFriendlyNames, setHeaderFriendlyNames] = useState({});
   const [visibleColumns, setVisibleColumns] = useState([]);
+  // Drag-and-drop column reordering: the column being dragged and the one it is over.
+  const [dragColumn, setDragColumn] = useState(null);
+  const [dropColumn, setDropColumn] = useState(null);
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [activeChart, setActiveChart] = useState("trends");
   const [pendingScrollId, setPendingScrollId] = useState(null);
@@ -327,7 +383,7 @@ function App() {
   const pickerPanelRef = useRef(null);
 
   const [graphSelectedSeries, setGraphSelectedSeries] = useState(() =>
-    getArrayParam(["cseries"], ["Likely Does Not Honor GPC"]),
+    getArrayParam(["cseries"], [COMPLIANCE_RESULTS.OPTED_OUT]),
   );
   const [tableSelectedSeries, setTableSelectedSeries] = useState(() =>
     getArrayParam(["tseries"], []),
@@ -336,6 +392,10 @@ function App() {
     getArrayParam(["cstates"], ["CA"]),
   );
   const [chartType, setChartType] = useState(() => getParam(["ctype"], "line"));
+  // Shared by the chart and the table: overall Compliance Result or Technical Result.
+  const [resultMode, setResultMode] = useState(() =>
+    getParam(["result"], "") === RESULT_MODES.TECHNICAL ? RESULT_MODES.TECHNICAL : RESULT_MODES.OVERALL
+  );
   const [expandedFilterCategories, setExpandedFilterCategories] = useState({});
   // { column, direction: "asc" | "desc" } or null for the dataset's original order.
   const [sortConfig, setSortConfig] = useState(null);
@@ -467,6 +527,9 @@ function App() {
 
     params.set("period", selectedTimePeriod);
 
+    if (resultMode === RESULT_MODES.TECHNICAL) params.set("result", resultMode);
+    else params.delete("result");
+
     if (searchQuery) params.set("search", searchQuery);
     else {
       params.delete("search");
@@ -484,7 +547,7 @@ function App() {
     if (finalUrl !== window.location.pathname + window.location.search) {
       window.history.replaceState(null, "", finalUrl);
     }
-  }, [currentPage, selectedState, selectedTimePeriod, searchQuery]);
+  }, [currentPage, selectedState, selectedTimePeriod, searchQuery, resultMode]);
 
   const allowedTimePeriods = useMemo(
     () => datasetsManifest.periodsByState[selectedState] || [],
@@ -634,16 +697,19 @@ function App() {
       baseHeaders = Object.keys(rows[0]);
     }
 
-    if (baseHeaders.length > 0 && !baseHeaders.includes("Compliance Result")) {
-      baseHeaders.push("Compliance Result");
+    if (baseHeaders.length > 0) {
+      [COMPLIANCE_RESULT_COLUMN, TECHNICAL_RESULT_COLUMN].forEach((column) => {
+        if (!baseHeaders.includes(column)) baseHeaders.push(column);
+      });
     }
     return baseHeaders;
   }, [headers, rows]);
 
   useEffect(() => {
     if (displayHeaders.length === 0) return;
-    const defaultColumns = displayHeaders.includes("Compliance Result")
-      ? ["Compliance Result"]
+    // Compliance Result and Compliance Classification, whichever filter is active.
+    const defaultColumns = displayHeaders.includes(COMPLIANCE_RESULT_COLUMN)
+      ? [COMPLIANCE_RESULT_COLUMN, ...(displayHeaders.includes(SCHEMA_CLASSIFICATION_COLUMN) ? [SCHEMA_CLASSIFICATION_COLUMN] : [])]
       : [displayHeaders[0]];
     // Keep the user's column selection across state/period switches; drop
     // columns missing from the new dataset, and fall back to the default
@@ -677,6 +743,19 @@ function App() {
     }
     return cols;
   }, [visibleColumns, displayHeaders]);
+
+  // Moves a column to the position of the column it is dropped on. Site URL stays first.
+  const moveColumn = (from, to) => {
+    if (!from || !to || from === to) return;
+    const cols = [...visibleTableColumns];
+    const fromIdx = cols.indexOf(from);
+    const toIdx = cols.indexOf(to);
+    if (fromIdx < 0 || toIdx < 0 || isSiteUrlColumn(from)) return;
+    const [moved] = cols.splice(fromIdx, 1);
+    const siteFirst = isSiteUrlColumn(cols[0]);
+    cols.splice(Math.max(toIdx, siteFirst ? 1 : 0), 0, moved);
+    setVisibleColumns(cols);
+  };
 
   // Very large columns (see DEFERRED_COLUMNS) are only downloaded once shown in the table.
   useEffect(() => {
@@ -718,7 +797,7 @@ function App() {
       const schemaColLower = SCHEMA_CLASSIFICATION_COLUMN.toLowerCase();
 
       if (
-        column === "Compliance Result" ||
+        isResultColumn(column) ||
         rawLower === schemaColLower ||
         rawLower === "site is null" ||
         rawLower === "site_isnull" ||
@@ -749,6 +828,7 @@ function App() {
       }
     });
 
+    categories[0].columns.sort((a, b) => complianceColumnRank(a) - complianceColumnRank(b));
     return categories.filter((cat) => cat.columns.length > 0);
   }, [displayHeaders, headerFriendlyNames]);
 
@@ -758,11 +838,8 @@ function App() {
 
     if (tableSelectedSeries && tableSelectedSeries.length > 0) {
       const matchesSeries = ({ row, schema }, seriesKey) => {
-        if (seriesKey === "Likely Does Not Honor GPC") return schema?.complianceResult === "Likely Does Not Honor GPC";
-        if (seriesKey === "Likely Honors GPC") return schema?.complianceResult === "Likely Honors GPC";
-        if (seriesKey === "Not Applicable/Invalid/Missing") return schema?.complianceResult === "Not Applicable/Invalid/Missing";
-        if (seriesKey === "None") return schema?.complianceResult === "None";
-        return schema?.tokens?.includes(seriesKey);
+        if (Object.values(COMPLIANCE_RESULTS).includes(seriesKey)) return getResultForMode(schema, resultMode) === seriesKey;
+        return schemaMatchesToken(schema, seriesKey);
       };
       base = base.filter((record) =>
         tableSelectedSeries.every((seriesKey) => matchesSeries(record, seriesKey)),
@@ -778,8 +855,8 @@ function App() {
       const { column, direction } = sortConfig;
       const dir = direction === "desc" ? -1 : 1;
       const getValue = (record) => {
-        const v = column === "Compliance Result"
-          ? record.schema?.complianceResult
+        const v = isResultColumn(column)
+          ? resultForColumn(record.schema, column)
           : record.row?.[column];
         if (v == null) return "";
         return typeof v === "object" ? JSON.stringify(v) : String(v).trim();
@@ -806,7 +883,7 @@ function App() {
         .map(({ record }) => record);
     }
     return base;
-  }, [rowRecords, schemaModeUnavailable, searchQuery, tableSelectedSeries, sortConfig, columnsVersion]);
+  }, [rowRecords, schemaModeUnavailable, searchQuery, tableSelectedSeries, sortConfig, columnsVersion, resultMode]);
 
   const handleSortColumn = (column) => {
     setSortConfig((prev) =>
@@ -833,8 +910,8 @@ function App() {
       const data = filteredRows.map((row) => 
         visibleTableColumns.map((header) => {
           if (row) {
-            if (header === "Compliance Result") {
-              return getSchemaClassificationForRow(row)?.complianceResult || "";
+            if (isResultColumn(header)) {
+              return resultForColumn(getSchemaClassificationForRow(row), header);
             }
             return row[header] != null ? String(row[header]) : "";
           }
@@ -920,7 +997,31 @@ function App() {
                   return (
                     <th
                       key={header}
-                      className={header === firstStickyColumn ? "col-sticky" : undefined}
+                      className={[
+                        header === firstStickyColumn ? "col-sticky" : "",
+                        dragColumn === header ? "th--dragging" : "",
+                        dropColumn === header && dragColumn !== header
+                          ? (visibleTableColumns.indexOf(dragColumn) > visibleTableColumns.indexOf(header) ? "th--drop-left" : "th--drop-right")
+                          : "",
+                      ].filter(Boolean).join(" ") || undefined}
+                      draggable={!isSiteUrlColumn(header)}
+                      onDragStart={(e) => {
+                        setDragColumn(header);
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", header);
+                      }}
+                      onDragOver={(e) => {
+                        if (!dragColumn) return;
+                        e.preventDefault();
+                        if (dropColumn !== header) setDropColumn(header);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        moveColumn(dragColumn, header);
+                        setDragColumn(null);
+                        setDropColumn(null);
+                      }}
+                      onDragEnd={() => { setDragColumn(null); setDropColumn(null); }}
                       onClick={() => handleSortColumn(header)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -930,7 +1031,7 @@ function App() {
                       }}
                       tabIndex={0}
                       aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : "none"}
-                      title={`Sort by ${displayName}`}
+                      title={`Sort by ${displayName}${isSiteUrlColumn(header) ? "" : " (drag to reorder)"}`}
                       style={{ cursor: "pointer", userSelect: "none" }}
                     >
                       {desc ? (
@@ -963,8 +1064,8 @@ function App() {
                     const isStructured = STRUCTURED_COLUMNS.has(String(header).toLowerCase());
                     let cellValue = "";
                     if (row) {
-                      if (header === "Compliance Result") {
-                        cellValue = getSchemaClassificationForRow(row)?.complianceResult || "";
+                      if (isResultColumn(header)) {
+                        cellValue = resultForColumn(getSchemaClassificationForRow(row), header);
                       } else {
                         cellValue = row[header];
                         if (cellValue === undefined && isDeferredColumn(header)) cellValue = "Loading…";
@@ -1219,6 +1320,9 @@ function App() {
       {renderTableBody()}
 
       {selectedState === "NJ_NY" && <NJIPNotice onClick={goToNJIssuePage} />}
+      {tableSelectedSeries.some((k) => k.startsWith("usps|")) && (
+        <USPSNotice marginTop={selectedState === "NJ_NY" ? 8 : 16} />
+      )}
     </div>
   );
 
@@ -1286,6 +1390,8 @@ function App() {
       {!showOverview && (
       <ReasonTrendsChart
         viewMode={viewMode}
+        resultMode={resultMode}
+        setResultMode={setResultMode}
         tableContent={tableContent}
         timePeriods={TIME_PERIODS}
         stateMonths={STATE_MONTHS}

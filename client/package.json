@@ -8,12 +8,15 @@
     "build": "vite build",
     "test": "node --test 'src/**/*.test.js' 'vite-plugins/**/*.test.js'",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "add-crawl": "node scripts/add-crawl.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-rsc": "^0.5.40",
     "chart.js": "4.6.2",
     "chartjs-plugin-datalabels": "^2.2.0",
+    "hyparquet": "^1.35.2",
+    "hyparquet-compressors": "^1.1.5",
     "papaparse": "^5.7.1",
     "react": "^19.3.1",
     "react-chartjs-2": "6.0.0",
@@ -28,6 +31,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.14.0",
+    "hyparquet-writer": "^0.18.10",
     "vite": "^8.4.0"
   },
   "overrides": {

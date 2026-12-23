@@ -1406,6 +1406,7 @@ html {
   border-radius: 10px;
   color: #1f2937;
   font: inherit;
+  line-height: normal;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
@@ -2237,4 +2238,124 @@ html {
   .chip {
     padding: 5px 9px;
   }
+}
+/* Specificity beats .sfp__status-pill and its --sm variant. */
+.sfp__status-pill.sfp__other-pill {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sfp__other-label,
+.sfp__other-arrow {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: normal;
+  cursor: pointer;
+}
+
+.sfp__other-label {
+  padding: 3px 4px 3px 10px;
+}
+
+.sfp__other-arrow {
+  padding: 0 7px 0 5px;
+}
+
+.sfp__other-arrow:hover,
+.sfp__other-arrow--active {
+  background: #47556922;
+}
+
+.sfp__status-pill--sm .sfp__other-label {
+  padding: 2px 3px 2px 8px;
+}
+
+.sfp__family-name {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Tooltip wrappers don't shrink by default, which stops long names wrapping. */
+.sfp__family-name > .tooltip-wrapper:first-child {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.csfp__result-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.csfp__result-arrow {
+  border: 1px solid #cbd5e1;
+  border-radius: 9999px;
+  background: transparent;
+  color: #475569;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.csfp__result-arrow:hover {
+  background: #f1f5f9;
+}
+
+.csfp__result-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  margin-top: 4px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.csfp__result-option {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 6px 10px;
+  text-align: left;
+  font-size: 13px;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.csfp__result-option:hover {
+  background: #f1f5f9;
+}
+
+.csfp__result-option--on {
+  font-weight: 700;
+  background: #e8f5e9;
+}
+
+/* Column drag-and-drop in the data table header */
+th.th--dragging {
+  opacity: 0.45;
+}
+
+th.th--drop-left {
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+th.th--drop-right {
+  box-shadow: inset -3px 0 0 var(--brand);
 }

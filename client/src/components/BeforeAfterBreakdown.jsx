@@ -62,7 +62,7 @@ function NJIPNotice({ onClick }) {
     >
       <CautionIcon size={16} />
       <span>
-        This data was collected with a NJ VPN that has a NY IP.{" "}
+        The NJ/NY data was collected with a NJ VPN that has a NY IP.{" "}
         <span style={{ textDecoration: "underline", fontWeight: "600" }}>
           Click here to learn more.
         </span>
@@ -470,7 +470,11 @@ const BeforeAfterBreakdown = memo(function BeforeAfterBreakdown({ timePeriods, s
   
   const [selectedFramework, setSelectedFramework] = useState("GPP");
   const [selectedState, setSelectedState] = useState(availableStates[0] ?? "CA");
-  const [selectedPeriods, setSelectedPeriods] = useState(["Apr2026"]);
+  // Defaults to the most recent period for the state (stateMonths is chronological).
+  const [selectedPeriods, setSelectedPeriods] = useState(() => {
+    const periods = stateMonths[availableStates[0] ?? "CA"] || [];
+    return periods.length > 0 ? [periods[periods.length - 1]] : [];
+  });
   const [isPeriodDropdownOpen, setIsPeriodDropdownOpen] = useState(false);
   const [selectedField, setSelectedField] = useState("TargetedAdvertisingOptOut");
   
@@ -495,7 +499,11 @@ const BeforeAfterBreakdown = memo(function BeforeAfterBreakdown({ timePeriods, s
   // Remove already-selected periods if they do not exist inside the newly chosen State
   useEffect(() => {
     const validPeriodsForState = stateMonths[selectedState] || [];
-    setSelectedPeriods((prev) => prev.filter((p) => validPeriodsForState.includes(p)));
+    setSelectedPeriods((prev) => {
+      const valid = prev.filter((p) => validPeriodsForState.includes(p));
+      if (valid.length > 0 || validPeriodsForState.length === 0) return valid;
+      return [validPeriodsForState[validPeriodsForState.length - 1]];
+    });
   }, [selectedState, stateMonths]);
 
 

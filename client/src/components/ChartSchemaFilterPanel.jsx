@@ -1,19 +1,14 @@
-import { useMemo } from "react";
-import { parseSchemaToken } from "../utils/schemaClassification.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { parseSchemaToken, COMPLIANCE_RESULTS, RESULT_MODES, RESULT_MODE_LABELS } from "../utils/schemaClassification.js";
 import Tooltip from "./Tooltip.jsx";
 import SchemaFilterPanel from "./SchemaFilterPanel.jsx";
 
-const SPECIAL_KEYS = new Set([
-  "Likely Does Not Honor GPC",
-  "Likely Honors GPC",
-  "Not Applicable/Invalid/Missing",
-  "None",
-]);
+const SPECIAL_KEYS = new Set(Object.values(COMPLIANCE_RESULTS));
 
 const COMPLIANCE_SECTION_DESCRIPTION =
-  "Overall GPC compliance outcome for each site, including sites with no result (None).";
+  "Overall result per site, based on GPP and OptanonConsent and checked against the Well-Known file. USPS is not counted.";
 const PRIVACY_SECTION_DESCRIPTION =
-  "Individual opt-out signals (USPS, OptanonConsent, Well-known, GPP) that feed into the compliance results above.";
+  "Individual signals. GPP and OptanonConsent are technical evidence, Well-Known is the site's own declaration, and USPS is shown for reference only.";
 
 const SECTION_TITLE_STYLE = {
   margin: "0 0 8px",
@@ -25,15 +20,27 @@ const SECTION_TITLE_STYLE = {
 };
 
 
+const TECHNICAL_SECTION_DESCRIPTION =
+  "Result based only on the GPP and OptanonConsent signals, before comparing with the Well-Known file. USPS is not counted.";
+const TECHNICAL_INCONCLUSIVE_DESCRIPTION =
+  "The GPP and OptanonConsent evidence conflicts, or neither is conclusive.";
+
 const SPECIAL_DESCRIPTIONS = {
-  "Likely Does Not Honor GPC":
-    "At least one privacy string has 'Did Not Opt Out' (excluding the Well-known endpoint).",
-  "Likely Honors GPC":
-    "At least one privacy string has 'Opted Out' and none have 'Did Not Opt Out' (including the Well-known endpoint).",
-  "Not Applicable/Invalid/Missing":
-    "No privacy string shows a clear opt-out or refusal — strings are null, invalid, missing, or not applicable.",
-  "None":
-    "Sites whose compliance result is recorded as None.",
+  [COMPLIANCE_RESULTS.OPTED_OUT]:
+    "The conclusive evidence shows the site opted the user out.",
+  [COMPLIANCE_RESULTS.DID_NOT_OPT_OUT]:
+    "The conclusive evidence shows the site did not opt the user out.",
+  [COMPLIANCE_RESULTS.INCONCLUSIVE]:
+    "The evidence conflicts, either between signals or with what the Well-Known file declares.",
+  [COMPLIANCE_RESULTS.NONE]:
+    "No conclusive evidence either way.",
+};
+
+const SPECIAL_ICONS = {
+  [COMPLIANCE_RESULTS.OPTED_OUT]: "✅",
+  [COMPLIANCE_RESULTS.DID_NOT_OPT_OUT]: "❌",
+  [COMPLIANCE_RESULTS.INCONCLUSIVE]: "➖",
+  [COMPLIANCE_RESULTS.NONE]: "⊘",
 };
 
 function PowerToggle({ on, onClick, label }) {
@@ -57,7 +64,19 @@ export default function ChartSchemaFilterPanel({
   onToggle,
   viewMode,
   loading = false,
+  resultMode = RESULT_MODES.OVERALL,
+  onResultModeChange,
 }) {
+  const technical = resultMode === RESULT_MODES.TECHNICAL;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const close = (e) => { if (!menuRef.current?.contains(e.target)) setMenuOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menuOpen]);
+
   const selectedSet = useMemo(
     () => new Set(selectedSeries),
     [selectedSeries]
@@ -112,21 +131,43 @@ export default function ChartSchemaFilterPanel({
 
       {specialOptions.length > 0 && (
         <div className="csfp__specials-section" style={{ padding: "8px 0 12px" }}>
-          <Tooltip content={COMPLIANCE_SECTION_DESCRIPTION} position="top">
-            <h4 style={SECTION_TITLE_STYLE}>Compliance Results</h4>
-          </Tooltip>
+          <div ref={menuRef} className="csfp__result-title">
+            <Tooltip content={technical ? TECHNICAL_SECTION_DESCRIPTION : COMPLIANCE_SECTION_DESCRIPTION} position="top">
+              <h4 style={{ ...SECTION_TITLE_STYLE, margin: 0 }}>{RESULT_MODE_LABELS[resultMode]}s</h4>
+            </Tooltip>
+            <button
+              type="button"
+              className="csfp__result-arrow"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Switch between Compliance Result and Technical Result"
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              {menuOpen ? "▴" : "▾"}
+            </button>
+            {menuOpen && (
+              <div className="csfp__result-menu" role="menu">
+                {Object.values(RESULT_MODES).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={mode === resultMode}
+                    className={`csfp__result-option${mode === resultMode ? " csfp__result-option--on" : ""}`}
+                    onClick={() => { onResultModeChange?.(mode); setMenuOpen(false); }}
+                  >
+                    {RESULT_MODE_LABELS[mode]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="csfp__specials-list">
             {specialOptions.map((opt) => {
               const active = selectedSet.has(opt.key);
               
-              let icon = "📊";
-              let iconColor;
-              let label = opt.label;
-
-              if (opt.key === "Likely Does Not Honor GPC") { icon = "❌"; }
-              if (opt.key === "Likely Honors GPC") { icon = "✅"; }
-              if (opt.key === "Not Applicable/Invalid/Missing") { icon = "➖"; iconColor = "#1B7EB5"; }
-              if (opt.key === "None") { icon = "⊘"; }
+              const icon = SPECIAL_ICONS[opt.key];
+              const label = opt.label;
 
               return (
                 <div
@@ -137,9 +178,9 @@ export default function ChartSchemaFilterPanel({
                 >
                 <div className="sfp__family-header" style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
                     <div style={{ flex: "1 1 0%", minWidth: 0 }}>
-                      <Tooltip content={SPECIAL_DESCRIPTIONS[opt.key] || opt.description} position="top">
+                      <Tooltip content={(technical && opt.key === COMPLIANCE_RESULTS.INCONCLUSIVE ? TECHNICAL_INCONCLUSIVE_DESCRIPTION : SPECIAL_DESCRIPTIONS[opt.key]) || opt.description} position="top">
                         <span className="sfp__family-label" style={{ whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", display: "block" }}>
-                          <span style={iconColor ? { color: iconColor } : undefined}>{icon}</span> {label}
+                          <span>{icon}</span> {label}
                         </span>
                       </Tooltip>
                     </div>

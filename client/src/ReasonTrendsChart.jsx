@@ -17,8 +17,12 @@ import Tooltip from "./components/Tooltip";
 import useMediaQuery from "./utils/useMediaQuery.js";
 import ChartSchemaFilterPanel from "./components/ChartSchemaFilterPanel.jsx";
 import {
-  SCHEMA_CLASSIFICATION_COLUMN,
-  sortSchemaTokens,
+  COMPLIANCE_RESULTS,
+  getResultForMode,
+  schemaMatchesToken,
+  expandSchemaTokens,
+  getSchemaTokenLabel,
+  getSchemaTokenDescription,
   parseSchemaToken,
 } from "./utils/schemaClassification.js";
 import { STATUS_COLOR_PALETTES, LEGACY_COLOR_PALETTE, SPECIAL_SERIES, getColorForSeries } from "./utils/colorPalettes.js";
@@ -302,28 +306,18 @@ ChartJS.register(
   labelAxisClearancePlugin
 );
 
-const COMPLIANCE_SERIES = {
-  DOES_NOT_HONOR: "Likely Does Not Honor GPC",
-  HONORS: "Likely Honors GPC",
-  NA_INVALID: "Not Applicable/Invalid/Missing",
-  NONE: "None",
+const COMPLIANCE_KEYS = Object.values(COMPLIANCE_RESULTS);
+const COMPLIANCE_COLORS = {
+  [COMPLIANCE_RESULTS.OPTED_OUT]: "#22c55e",
+  [COMPLIANCE_RESULTS.DID_NOT_OPT_OUT]: "#ef4444",
+  [COMPLIANCE_RESULTS.INCONCLUSIVE]: "#ca8a04",
+  [COMPLIANCE_RESULTS.NONE]: "#9CA2AB",
 };
-
-const COMPLIANCE_DESCRIPTIONS = {
-  [COMPLIANCE_SERIES.DOES_NOT_HONOR]: "Sites whose compliance classification explicitly states that they likely do not honor GPC.",
-  [COMPLIANCE_SERIES.HONORS]: "Sites whose compliance classification explicitly states that they likely honor GPC.",
-  [COMPLIANCE_SERIES.NA_INVALID]: "Sites where GPC compliance could not be determined or is not applicable.",
-  [COMPLIANCE_SERIES.NONE]: "Sites whose compliance result is recorded as None.",
-};
+const isAbsentInclusive = (status) => status === "other" || status === "none";
 
 const AVAILABLE_STATES = ["CA", "CT", "CO", "NJ_NY"];
 
-const MUTUALLY_EXCLUSIVE_SERIES = new Set([
-  COMPLIANCE_SERIES.DOES_NOT_HONOR,
-  COMPLIANCE_SERIES.HONORS,
-  COMPLIANCE_SERIES.NA_INVALID,
-  COMPLIANCE_SERIES.NONE,
-]);
+const MUTUALLY_EXCLUSIVE_SERIES = new Set(COMPLIANCE_KEYS);
 
 const POINT_STYLE_BY_FAMILY = {
   usps: "triangle",
@@ -423,10 +417,7 @@ function getGppStateShapeCanvas(sectionName, color, size) {
 
 function baseColorForSeries(seriesKey) {
   if (seriesKey === SPECIAL_SERIES.PNC_SITES) return getColorForSeries(SPECIAL_SERIES.PNC_SITES);
-  if (seriesKey === COMPLIANCE_SERIES.DOES_NOT_HONOR) return "#ef4444";
-  if (seriesKey === COMPLIANCE_SERIES.HONORS) return "#22c55e";
-  if (seriesKey === COMPLIANCE_SERIES.NA_INVALID) return "#1B7EB5";
-  if (seriesKey === COMPLIANCE_SERIES.NONE) return getColorForSeries(SPECIAL_SERIES.NULL_SITES);
+  if (COMPLIANCE_COLORS[seriesKey]) return COMPLIANCE_COLORS[seriesKey];
   const statusKey = parseSchemaToken(seriesKey)?.status ?? "__legacy";
   const palette = STATUS_COLOR_PALETTES[statusKey] ?? LEGACY_COLOR_PALETTE;
   return palette[0];
@@ -481,6 +472,8 @@ function CautionIcon({ size = 14 }) {
 }
 
 const ReasonTrendsChart = memo(function ReasonTrendsChart({
+  resultMode,
+  setResultMode,
   viewMode,
   tableContent,
   timePeriods,
@@ -514,6 +507,8 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
   const activeSchemaFamilies = useMemo(() => {
     const seen = new Set();
     graphSelectedSeries.forEach(k => {
+      // "Other" and "None" include sites without the signal, so they use all sites.
+      if (isAbsentInclusive(parseSchemaToken(k)?.status)) return;
       const label = getSchemaFamilyLabel(k);
       if (label) seen.add(label);
     });
@@ -692,24 +687,17 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
   }, [timePeriods, unifiedMonthKeys]);
 
   const schemaSeriesMeta = useMemo(() => {
-    const labelsByToken = {}; const descriptionsByToken = {}; const tokenSet = new Set();
+    const tokenSet = new Set();
     AVAILABLE_STATES.forEach(s => (stateMonths[s] || []).forEach(m => {
-      (stateMonthToAllRecords[s]?.[m] || []).forEach(({ schema }) => schema?.tokens?.forEach(t => {
-        tokenSet.add(t); labelsByToken[t] = schema.labels[t] || t; descriptionsByToken[t] = schema.descriptions[t] || "";
-      }));
+      (stateMonthToAllRecords[s]?.[m] || []).forEach(({ schema }) => schema?.tokens?.forEach(t => tokenSet.add(t)));
     }));
-    return { tokens: sortSchemaTokens(tokenSet), labelsByToken, descriptionsByToken };
+    return { tokens: expandSchemaTokens(tokenSet) };
   }, [stateMonthToAllRecords, stateMonths]);
 
-  const seriesOptions = useMemo(() => {
-    const baseSchema = [
-      { key: COMPLIANCE_SERIES.DOES_NOT_HONOR, label: COMPLIANCE_SERIES.DOES_NOT_HONOR, description: COMPLIANCE_DESCRIPTIONS[COMPLIANCE_SERIES.DOES_NOT_HONOR] },
-      { key: COMPLIANCE_SERIES.HONORS, label: COMPLIANCE_SERIES.HONORS, description: COMPLIANCE_DESCRIPTIONS[COMPLIANCE_SERIES.HONORS] },
-      { key: COMPLIANCE_SERIES.NA_INVALID, label: COMPLIANCE_SERIES.NA_INVALID, description: COMPLIANCE_DESCRIPTIONS[COMPLIANCE_SERIES.NA_INVALID] },
-      { key: COMPLIANCE_SERIES.NONE, label: COMPLIANCE_SERIES.NONE, description: COMPLIANCE_DESCRIPTIONS[COMPLIANCE_SERIES.NONE] },
-    ];
-    return [...baseSchema, ...schemaSeriesMeta.tokens.map(t => ({ key: t, label: schemaSeriesMeta.labelsByToken[t] || t, description: schemaSeriesMeta.descriptionsByToken[t] || "" }))];
-  }, [schemaSeriesMeta]);
+  const seriesOptions = useMemo(() => [
+    ...COMPLIANCE_KEYS.map(k => ({ key: k, label: k })),
+    ...schemaSeriesMeta.tokens.map(t => ({ key: t, label: getSchemaTokenLabel(t), description: getSchemaTokenDescription(t) })),
+  ], [schemaSeriesMeta]);
 
   const validSeriesKeys = useMemo(() => {
     return new Set(seriesOptions.map(o => o.key));
@@ -802,11 +790,7 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
       }
       lineIndex++;
 
-      const isComplianceOrNull =
-        seriesKey === COMPLIANCE_SERIES.DOES_NOT_HONOR ||
-        seriesKey === COMPLIANCE_SERIES.HONORS ||
-        seriesKey === COMPLIANCE_SERIES.NA_INVALID ||
-        seriesKey === COMPLIANCE_SERIES.NONE;
+      const isComplianceOrNull = MUTUALLY_EXCLUSIVE_SERIES.has(seriesKey);
 
       const schemaFamily = !isComplianceOrNull ? parseSchemaToken(seriesKey)?.family : null;
       let pointStyle = isComplianceOrNull ? "circle" : (POINT_STYLE_BY_FAMILY[schemaFamily] ?? "circle");
@@ -819,31 +803,17 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
       }
 
       let data = unifiedMonthKeys.map(m => {
-        if (seriesKey === COMPLIANCE_SERIES.DOES_NOT_HONOR) {
-          if (!stateMonthToSchemaAvailability[stateCode]?.[m]) return null;
-          return (stateMonthToAllRecords[stateCode]?.[m] || []).filter(r => r.schema?.complianceResult === COMPLIANCE_SERIES.DOES_NOT_HONOR).length;
-        }
-        if (seriesKey === COMPLIANCE_SERIES.HONORS) {
-          if (!stateMonthToSchemaAvailability[stateCode]?.[m]) return null;
-          return (stateMonthToAllRecords[stateCode]?.[m] || []).filter(r => r.schema?.complianceResult === COMPLIANCE_SERIES.HONORS).length;
-        }
-        if (seriesKey === COMPLIANCE_SERIES.NA_INVALID) {
-          if (!stateMonthToSchemaAvailability[stateCode]?.[m]) return null;
-          return (stateMonthToAllRecords[stateCode]?.[m] || []).filter(r => r.schema?.complianceResult === COMPLIANCE_SERIES.NA_INVALID).length;
-        }
-        if (seriesKey === COMPLIANCE_SERIES.NONE) {
-          if (!stateMonthToSchemaAvailability[stateCode]?.[m]) return null;
-          return (stateMonthToAllRecords[stateCode]?.[m] || []).filter(r => r.schema?.complianceResult === COMPLIANCE_SERIES.NONE).length;
-        }
-
         if (!stateMonthToSchemaAvailability[stateCode]?.[m]) return null;
-        return (stateMonthToAllRecords[stateCode]?.[m] || []).filter(r => r.schema.tokens.includes(seriesKey)).length;
+        const records = stateMonthToAllRecords[stateCode]?.[m] || [];
+        return records.filter(r => isComplianceOrNull
+          ? getResultForMode(r.schema, resultMode) === seriesKey
+          : schemaMatchesToken(r.schema, seriesKey)).length;
       });
 
       const denominators = unifiedMonthKeys.map(m => {
         const allRecs = stateMonthToAllRecords[stateCode]?.[m] || [];
         if (isComplianceOrNull) return allRecs.length;
-        if (!schemaFamily) return allRecs.length;
+        if (!schemaFamily || isAbsentInclusive(parseSchemaToken(seriesKey).status)) return allRecs.length;
         const targetPrefix = schemaFamily.toLowerCase() + "|";
         return allRecs.filter(r => r.schema?.tokens?.some(t => t.toLowerCase().startsWith(targetPrefix))).length;
       });
@@ -862,7 +832,7 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
       });
     }));
     return allDatasets;
-  }, [chartType, graphSelectedSeries, hasColorDuplicates, rainbowize, selectedStates, seriesOptions, stateMonthToAllRecords, stateMonthToSchemaAvailability, unifiedMonthKeys, validSeriesKeys]);
+  }, [chartType, graphSelectedSeries, hasColorDuplicates, rainbowize, selectedStates, seriesOptions, stateMonthToAllRecords, stateMonthToSchemaAvailability, unifiedMonthKeys, validSeriesKeys, resultMode]);
 
   const datasets = useMemo(() => {
     if (hoveredDatasetIndex === null) return baseDatasets;
@@ -1177,11 +1147,32 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
                         >
                           <CautionIcon size={16} />
                           <span>
-                            This data was collected with a NJ VPN that has a NY IP.{" "}
+                            The NJ/NY data was collected with a NJ VPN that has a NY IP.{" "}
                             <span style={{ textDecoration: "underline", fontWeight: "600" }}>
                               Click here to learn more.
                             </span>
                           </span>
+                        </div>
+                      )}
+
+                      {graphSelectedSeries.some((k) => k.startsWith("usps|")) && (
+                        <div
+                          role="status"
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            padding: "8px 12px",
+                            background: "#fffbeb",
+                            border: "1px solid #fde68a",
+                            borderRadius: "8px",
+                            fontSize: "13px",
+                            color: "#92400e",
+                            width: "fit-content",
+                          }}
+                        >
+                          <CautionIcon size={16} />
+                          <span>USPS does not impact compliance result.</span>
                         </div>
                       )}
                     </div>
@@ -1212,6 +1203,8 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
             </button>
             <div id="trends-filters-body" className="trends-filters__body">
             <ChartSchemaFilterPanel
+              resultMode={resultMode}
+              onResultModeChange={setResultMode}
               seriesOptions={seriesOptions}
               selectedSeries={activeSeries}
               selectedStates={
