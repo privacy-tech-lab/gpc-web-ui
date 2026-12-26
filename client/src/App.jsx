@@ -4,6 +4,7 @@ import "./App.css";
 import ReasonTrendsChart from "./ReasonTrendsChart.jsx";
 import NJIssuePage from "./components/NJIssuePage.jsx";
 import SideNav from "./components/SideNav.jsx";
+import LearnMore from "./components/LearnMore.jsx";
 import {
   loadDataset,
   preloadAllDatasets,
@@ -37,6 +38,15 @@ function TableIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" fill="currentColor" viewBox="0 0 16 16">
       <path d="M0 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V2zm1 2v2h3V4H1zm4 0v2h3V4H5zm4 0v2h3V4H9zm4 0v2h2V4h-2zM1 7v2h3V7H1zm4 0v2h3V7H5zm4 0v2h2V7h-2zm-12 3v2h3v-2H1zm4 0v2h3v-2H5zm4 0v2h3v-2H9zm4 0v2h2v-2h-2z" />
+    </svg>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" fill="currentColor" viewBox="0 0 16 16">
+      <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z" />
+      <path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" />
     </svg>
   );
 }
@@ -343,6 +353,16 @@ const OVERVIEW_CARDS = [
       "Export custom-filtered web crawl data to CSV format",
     ],
   },
+  {
+    id: "learn",
+    Icon: InfoIcon,
+    title: "Learn More",
+    bullets: [
+      "Find out what GPC is and how sites honor it",
+      "See how we crawl sites and classify results",
+      "Read about state privacy laws and who we are",
+    ],
+  },
 ];
 
 function App() {
@@ -378,6 +398,10 @@ function App() {
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [activeChart, setActiveChart] = useState("trends");
   const [pendingScrollId, setPendingScrollId] = useState(null);
+  const [showLearn, setShowLearn] = useState(false);
+  const [activeLearnSection, setActiveLearnSection] = useState(null);
+  // Where to scroll after returning from the NJ issue page.
+  const njReturnId = useRef(null);
 
   const pickerBtnRef = useRef(null);
   const pickerPanelRef = useRef(null);
@@ -405,8 +429,10 @@ function App() {
     preloadAllDatasets();
   }, []);
 
-  function goToNJIssuePage() {
+  function goToNJIssuePage(returnId) {
     if (typeof window === "undefined") return;
+    // Some callers pass a click event, so only keep string ids.
+    njReturnId.current = typeof returnId === "string" ? returnId : null;
     const params = new URLSearchParams(window.location.search);
     params.set("screen", "nj-issue");
     const newUrl = window.location.pathname + "?" + params.toString();
@@ -426,13 +452,26 @@ function App() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     function handlePopState() {
-      setScreen(getParam(["screen"], "app"));
+      const nextScreen = getParam(["screen"], "app");
+      setScreen(nextScreen);
+      if (nextScreen === "app" && njReturnId.current) {
+        setPendingScrollId(njReturnId.current);
+        njReturnId.current = null;
+      }
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
   function goToSection(sectionId) {
+    // "learn" is the page itself; "learn-..." ids are its subsections.
+    if (sectionId === "learn" || sectionId.startsWith("learn-")) {
+      setShowOverview(false);
+      setShowLearn(true);
+      setPendingScrollId(sectionId === "learn" ? "page-top" : sectionId);
+      return;
+    }
+    setShowLearn(false);
     switch (sectionId) {
       case "overview":
         setShowOverview(true);
@@ -489,7 +528,7 @@ function App() {
       });
     });
     return () => cancelAnimationFrame(raf1);
-  }, [pendingScrollId, viewMode, activeChart, showOverview]);
+  }, [pendingScrollId, viewMode, activeChart, showOverview, showLearn]);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -509,7 +548,9 @@ function App() {
 
   const activeSectionId = showOverview
     ? "overview"
-    : viewMode === "table"
+    : showLearn
+      ? "learn"
+      : viewMode === "table"
       ? "table"
       : activeChart === "gpp"
         ? "gpp"
@@ -1332,7 +1373,11 @@ function App() {
 
   return (
     <div className="app-layout">
-      <SideNav activeSectionId={activeSectionId} onNavigate={goToSection} />
+      <SideNav
+        activeSectionId={activeSectionId}
+        activeSubsectionId={activeLearnSection}
+        onNavigate={goToSection}
+      />
       <div className="app-container">
         <div className="hero-title-wrapper" id="page-top">
           <h1 className="page-title">GPC Compliance Data</h1>
@@ -1387,7 +1432,16 @@ function App() {
           </div>
         )}
 
-      {!showOverview && (
+      {!showOverview && showLearn && (
+        <LearnMore
+          activeSection={activeLearnSection}
+          onActiveSectionChange={setActiveLearnSection}
+          onNavigate={goToSection}
+          onNavigateToNJIssue={goToNJIssuePage}
+        />
+      )}
+
+      {!showOverview && !showLearn && (
       <ReasonTrendsChart
         viewMode={viewMode}
         resultMode={resultMode}

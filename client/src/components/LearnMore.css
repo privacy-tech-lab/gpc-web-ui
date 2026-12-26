@@ -1,0 +1,670 @@
+/* ═══════════════════════════════════════════════════
+   Learn More page
+   Long-form reading column. Uses the app's existing palette
+   (slate text, #cbd5e1 borders, green brand) so it sits
+   naturally beside the chart and table views.
+   ══════════════════════════════════════════════════ */
+.lm {
+  max-width: 980px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+  color: #0f172a;
+  text-align: left;
+}
+
+.lm-title {
+  margin: 8px 0 6px;
+  color: #0f172a;
+  font-size: var(--fs-title, 2rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.lm-lede {
+  margin: 0 0 8px;
+  color: #334155;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+/* ── Sections ── */
+.lm-section {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid #cbd5e1;
+  /* leaves room under the fixed phone strip when jumping to a section */
+  scroll-margin-top: 16px;
+}
+
+.lm-section > h3 {
+  margin: 0 0 14px;
+  color: #0f172a;
+  font-size: var(--fs-h2, 1.5rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.lm h4 {
+  margin: 28px 0 8px;
+  color: #0f172a;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.lm .lm-subhead,
+.lm-state h5 {
+  margin: 24px 0 6px;
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.lm p {
+  margin: 0 0 14px;
+  color: #334155;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.lm p.lm-fine {
+  color: #475569;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.lm strong {
+  color: #0f172a;
+}
+
+.lm a,
+.lm-linkbtn {
+  color: #0369a1;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lm a:hover,
+.lm-linkbtn:hover {
+  color: #075985;
+}
+
+.lm-linkbtn {
+  display: inline;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.lm a:focus-visible,
+.lm-linkbtn:focus-visible,
+.lm-chip:focus-visible {
+  outline: 2px solid #0369a1;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.lm code {
+  padding: 1px 6px;
+  background: #e2e8f0;
+  border-radius: 4px;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* ── Lists ── */
+.lm-steps,
+.lm-list {
+  margin: 0 0 16px;
+  padding-left: 22px;
+  color: #334155;
+  line-height: 1.7;
+}
+
+.lm-steps li,
+.lm-list li {
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+
+/* Classification definitions */
+.lm-defs {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+.lm-defs dt {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.lm-defs dd {
+  margin: 0;
+  color: #334155;
+  line-height: 1.6;
+}
+
+/* ── Note (matches the amber NJ notice elsewhere in the app) ── */
+.lm-note {
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  color: #78350f;
+  line-height: 1.6;
+}
+
+/* ── Callout (opt-out / GPC emphasis in State laws) ── */
+.lm-callout {
+  margin: 8px 0 16px;
+  padding: 4px 20px 2px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-left: 4px solid var(--brand, #2e7d32);
+  border-radius: 10px;
+}
+
+.lm .lm-callout__title {
+  margin: 14px 0 8px;
+  font-size: 1.25rem;
+}
+
+/* ── Tables ── */
+.lm-table-wrap {
+  margin: 4px 0 18px;
+  overflow-x: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+.lm-table {
+  width: 100%;
+  /* App.css sets a global min-width on every <table>; reset it here */
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.lm-table caption {
+  padding: 12px 16px 4px;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: left;
+}
+
+/* App.css also styles bare th/td (nowrap, sticky headers) and tr hover/striping
+   for the data table. Undo those for the prose tables on this page. */
+.lm-table th,
+.lm-table td {
+  position: static;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  transition: none;
+}
+
+.lm-table tr:hover,
+.lm-table tbody tr:nth-child(even) {
+  background: transparent;
+  cursor: auto;
+}
+
+.lm-table thead th {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.lm-table tbody tr:last-child th,
+.lm-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.lm-table tbody th {
+  background: transparent;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.lm-table td {
+  color: #334155;
+}
+
+.lm-table--truth td,
+.lm-table--truth thead th {
+  vertical-align: middle;
+}
+
+.lm-table--truth thead th {
+  white-space: nowrap;
+}
+
+.lm-table--truth tbody td:last-child {
+  background: #f8fafc;
+}
+
+.lm-table--signals td:first-of-type {
+  min-width: 260px;
+}
+
+.lm-table--signals {
+  min-width: 600px;
+}
+
+/* ── Result pills (colors follow the project's classification sheet) ── */
+.lm-pill {
+  display: inline-block;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.lm-pill--opted {
+  background: #d9ead3;
+  color: #1e4010;
+}
+
+.lm-pill--did-not {
+  background: #f4cccc;
+  color: #7a0000;
+}
+
+.lm-pill--inconsistent {
+  background: #d9d2e9;
+  color: #2d1766;
+}
+
+.lm-pill--none {
+  background: #e5e7eb;
+  color: #334155;
+}
+
+.lm-pill--na {
+  background: #cfe2f3;
+  color: #0b3a63;
+}
+
+.lm-pill--invalid {
+  background: #d9d2e9;
+  color: #2d1766;
+}
+
+.lm-pill--missing {
+  background: #fce8b2;
+  color: #5a3d00;
+}
+
+/* ── Expandable sheets ── */
+.lm-details {
+  margin: 0 0 12px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+.lm-details > summary {
+  padding: 11px 16px;
+  color: #0f172a;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.lm-details > summary:hover {
+  background: #f8fafc;
+}
+
+.lm-details > summary:focus-visible {
+  outline: 2px solid #0369a1;
+  outline-offset: 2px;
+}
+
+.lm-details[open] > summary {
+  border-bottom: 1px solid #e2e8f0;
+  border-radius: 10px 10px 0 0;
+}
+
+.lm-details__body {
+  padding: 14px 16px 4px;
+}
+
+.lm-details__body .lm-table-wrap {
+  margin: 0 0 12px;
+}
+
+.lm-table--class td {
+  vertical-align: middle;
+}
+
+/* ── State blocks ── */
+.lm-state {
+  margin: 0 0 14px;
+  padding: 14px 20px 2px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--brand, #2e7d32);
+  border-radius: 10px;
+  scroll-margin-top: 16px;
+}
+
+.lm-state h5 {
+  margin-top: 0;
+  font-size: 1.0625rem;
+}
+
+/* ── Phone-only "jump to" strip ── */
+.lm-jump-slot {
+  display: none;
+}
+
+@media screen and (max-width: 600px) {
+  .lm-section,
+  .lm-state {
+    scroll-margin-top: 60px;
+  }
+
+  .lm-jump-slot {
+    display: block;
+    height: 48px;
+    margin-bottom: 8px;
+  }
+
+  .lm-jump {
+    display: flex;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 48px;
+    padding: 6px 2px;
+    overflow-x: auto;
+    background: #f7f9fb;
+    scrollbar-width: none;
+  }
+
+  .lm-jump::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lm-jump--stuck {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 900;
+    padding: 6px 12px;
+    border-bottom: 1px solid #cbd5e1;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+
+  .lm-chip {
+    flex: 0 0 auto;
+    padding: 0 14px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    color: #334155;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .lm-chip--active {
+    background: var(--brand, #2e7d32);
+    border-color: var(--brand, #2e7d32);
+    color: #ffffff;
+  }
+
+  .lm-defs {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .lm-defs dd {
+    margin-bottom: 8px;
+  }
+
+  .lm-table th,
+  .lm-table td {
+    padding: 8px 12px;
+  }
+}
+
+/* long classification labels may wrap inside their pill */
+.lm-table--class .lm-pill {
+  white-space: normal;
+  border-radius: 14px;
+}
+
+.lm-table--class .lm-pill.lm-pill--short {
+  white-space: nowrap;
+}
+/* ── GPC overview figure (top of page) ── */
+.lm-flow {
+  margin: 24px 0 0;
+}
+
+.lm-flow__row {
+  display: flex;
+  align-items: center;
+  /* leaves room above the arrows when their labels wrap */
+  min-height: 128px;
+}
+
+.lm-flow__node {
+  display: flex;
+  /* up to 170px wide, shrinking as the window narrows */
+  flex: 0 1 170px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  color: #334155;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.lm-flow__node strong {
+  font-size: 1rem;
+}
+
+.lm-flow__node--you {
+  background: #f0fdf4;
+  border-color: var(--brand, #2e7d32);
+}
+
+.lm-flow__node--third {
+  background: #fdf2f2;
+  border-color: #e8a5a5;
+}
+
+/* Arrow: a line with the label above it */
+.lm-flow__link {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-width: 76px;
+}
+
+.lm-flow__link span {
+  position: absolute;
+  right: 4px;
+  bottom: calc(50% + 10px);
+  left: 4px;
+  color: #475569;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.lm-flow__link::before {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  left: 6px;
+  border-top: 2px solid #64748b;
+  content: "";
+}
+
+.lm-flow__link::after {
+  position: absolute;
+  top: calc(50% - 4px);
+  right: 6px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 8px solid #64748b;
+  content: "";
+}
+
+/* Blocked: dashed red line ending in a cross instead of an arrowhead */
+.lm-flow__link--blocked::before {
+  border-top: 2px dashed #b91c1c;
+}
+
+.lm-flow__link--blocked::after {
+  top: calc(50% - 12px);
+  right: calc(50% - 8px);
+  width: 16px;
+  border: 0;
+  color: #b91c1c;
+  content: "✕" / "";
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 24px;
+  text-align: center;
+}
+
+.lm-flow figcaption {
+  margin-top: 10px;
+  color: #475569;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+@media screen and (max-width: 600px) {
+  .lm-flow__row {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .lm-flow__node {
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 260px;
+  }
+
+  .lm-flow__link {
+    flex: none;
+    width: 100%;
+    height: 56px;
+  }
+
+  .lm-flow__link span {
+    top: 50%;
+    right: 0;
+    bottom: auto;
+    left: calc(50% + 16px);
+    text-align: left;
+    transform: translateY(-50%);
+  }
+
+  .lm-flow__link::before {
+    top: 6px;
+    right: auto;
+    bottom: 6px;
+    left: calc(50% - 1px);
+    border-top: 0;
+    border-left: 2px solid #64748b;
+  }
+
+  .lm-flow__link::after {
+    top: auto;
+    right: auto;
+    bottom: 6px;
+    left: calc(50% - 5px);
+    border-top: 8px solid #64748b;
+    border-right: 5px solid transparent;
+    border-bottom: 0;
+    border-left: 5px solid transparent;
+  }
+
+  .lm-flow__link--blocked::before {
+    border-top: 0;
+    border-left: 2px dashed #b91c1c;
+  }
+
+  .lm-flow__link--blocked::after {
+    top: calc(50% - 12px);
+    bottom: auto;
+    left: calc(50% - 8px);
+    border: 0;
+  }
+}
+
+/* ── How signals combine (compliance result breakdown) ── */
+.lm-merge {
+  max-width: 520px;
+  margin: 20px auto;
+}
+
+.lm-merge svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.lm-merge text {
+  font-size: 9.5px;
+  text-anchor: middle;
+}
+
+.lm-merge text.lm-merge__title {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lm-merge rect {
+  stroke-width: 0.75;
+}
+
+.lm-merge__evidence rect { fill: #e1f5ee; stroke: #0f6e56; }
+.lm-merge__evidence text { fill: #085041; }
+.lm-merge__result rect { fill: #f1efe8; stroke: #5f5e5a; }
+.lm-merge__result text { fill: #2c2c2a; }
+.lm-merge__declared rect { fill: #eeedfe; stroke: #534ab7; }
+.lm-merge__declared text { fill: #3c3489; }
+
+.lm-merge__line {
+  fill: none;
+  stroke: #64748b;
+  stroke-width: 1.25;
+}
+
+.lm-merge marker path {
+  fill: #64748b;
+}

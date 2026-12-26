@@ -2130,6 +2130,19 @@ html {
     max-width: 42vw;
   }
 
+  #table-scroll th.col-sticky {
+    left: auto;
+    z-index: 1;
+    box-shadow: none;
+  }
+
+  #table-scroll td.col-sticky {
+    position: relative;
+    left: auto;
+    z-index: auto;
+    box-shadow: none;
+  }
+
   #pager {
     flex-direction: column;
     align-items: stretch;
@@ -2358,4 +2371,52 @@ th.th--drop-left {
 
 th.th--drop-right {
   box-shadow: inset -3px 0 0 var(--brand);
+}
+
+
+/* Side nav: Learn More subsections */
+.side-nav__sublist {
+  margin: 0;
+  padding: 4px 0 8px;
+  list-style: none;
+}
+
+.side-nav__subitem {
+  width: 100%;
+  /* 52px lines the text up with the labels above (18 padding + 20 icon + 14 gap) */
+  padding: 8px 12px 8px 52px;
+  background: none;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  color: var(--muted, #64748b);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.side-nav__subitem:hover {
+  background: var(--bg, #f1f5f9);
+  color: var(--text, #0f172a);
+}
+
+.side-nav__subitem:focus-visible {
+  outline: 2px solid var(--brand, #228b22);
+  outline-offset: -2px;
+}
+
+.side-nav__subitem[aria-current="true"] {
+  border-left-color: var(--brand, #228b22);
+  color: var(--brand-dark, #15803d);
+  font-weight: 600;
+}
+
+/* Phones use the "jump to" strip on the page instead of the bottom bar */
+@media screen and (max-width: 600px) {
+  .side-nav__sublist {
+    display: none;
+  }
 }

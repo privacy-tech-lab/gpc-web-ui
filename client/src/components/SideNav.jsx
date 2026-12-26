@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "./../App.css";
+import { LEARN_SECTIONS } from "./learnMoreSections.js";
 
 function HamburgerIcon() {
     return (
@@ -41,6 +42,15 @@ function TableIcon() {
     );
 }
 
+function InfoIcon() {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z" />
+            <path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" />
+        </svg>
+    );
+}
+
 const NAV_ITEMS = [
     {
         id: "overview",
@@ -66,9 +76,17 @@ const NAV_ITEMS = [
         description: "Browse and search the raw crawl data.",
         Icon: TableIcon,
     },
+    {
+        id: "learn",
+        label: "Learn More",
+        description: "How GPC, the crawler and our results work.",
+        Icon: InfoIcon,
+        // Subsections are shown under the item while Learn More is the active page.
+        children: LEARN_SECTIONS,
+    },
 ];
 
-export default function SideNav({ activeSectionId, onNavigate }) {
+export default function SideNav({ activeSectionId, activeSubsectionId, onNavigate }) {
     const [hovering, setHovering] = useState(false);
     // Pinned open by tapping/clicking the menu icon (touch screens have no hover).
     const [pinned, setPinned] = useState(false);
@@ -77,6 +95,14 @@ export default function SideNav({ activeSectionId, onNavigate }) {
     function handleNavigate(id) {
         setPinned(false);
         setHovering(false);
+        onNavigate(id);
+    }
+
+    // Subsection links keep the menu open on hover devices so several can be
+    // visited in a row; on touch screens the menu closes so it doesn't cover the page.
+    function handleSubNavigate(id) {
+        setPinned(false);
+        if (window.matchMedia?.("(hover: none)").matches) setHovering(false);
         onNavigate(id);
     }
 
@@ -98,13 +124,14 @@ export default function SideNav({ activeSectionId, onNavigate }) {
             </button>
 
             <ul className="side-nav__list">
-                {NAV_ITEMS.map(({ id, label, description, Icon }) => (
+                {NAV_ITEMS.map(({ id, label, description, Icon, children }) => (
                     <li key={id}>
                         <button
                             type="button"
                             className="side-nav__item"
                             title={label}
                             aria-current={activeSectionId === id ? "true" : undefined}
+                            aria-expanded={children ? activeSectionId === id : undefined}
                             onClick={() => handleNavigate(id)}
                         >
                             <span className="side-nav__icon">
@@ -115,6 +142,22 @@ export default function SideNav({ activeSectionId, onNavigate }) {
                                 <span className="side-nav__desc">{description}</span>
                             </span>
                         </button>
+                        {children && activeSectionId === id && (
+                            <ul className="side-nav__sublist" aria-label={`${label} sections`}>
+                                {children.map((child) => (
+                                    <li key={child.id}>
+                                        <button
+                                            type="button"
+                                            className="side-nav__subitem"
+                                            aria-current={activeSubsectionId === child.id ? "true" : undefined}
+                                            onClick={() => handleSubNavigate(child.id)}
+                                        >
+                                            {child.label}
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                     </li>
                 ))}
             </ul>
