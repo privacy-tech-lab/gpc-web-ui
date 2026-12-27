@@ -19,6 +19,7 @@ const URLS = {
   ct: "https://portal.ct.gov/ag/sections/privacy/the-connecticut-data-privacy-act",
   nj: "https://www.njconsumeraffairs.gov/ocp/Pages/NJ-Data-Privacy-Law-FAQ.aspx",
   w3cPrivacyWg: "https://www.w3.org/groups/wg/privacy/",
+  gamUsps: "https://support.google.com/admanager/answer/9561023",
 };
 
 /* ---------- Compliance Result truth tables (from the Compliance Classifications sheet) ---------- */
@@ -193,9 +194,9 @@ function ClassTable({ label, columns, rows, pillColumns }) {
   );
 }
 
-function Expandable({ summary, children }) {
+function Expandable({ id, summary, children }) {
   return (
-    <details className="lm-details">
+    <details className="lm-details" id={id}>
       <summary>{summary}</summary>
       <div className="lm-details__body">{children}</div>
     </details>
@@ -831,6 +832,23 @@ export default function LearnMore({
           </ul>
         </Expandable>
 
+
+        <Expandable id="learn-faq-usps" summary="Why is USPS collected and not used?">
+          <p>
+            The US Privacy String (USPS) is deprecated: IAB Tech Lab replaced it with GPP. We
+            don’t know whether every ad network that once read it still responds to it, so it
+            isn’t fully reliable evidence of an opt-out. For that reason, we don’t use it to
+            calculate a site’s compliance result.
+          </p>
+          <p>
+            We still collect it because it remains widely used, and some major ad platforms say
+            they still respond to it. For example,{" "}
+            <ExtLink href={URLS.gamUsps}>Google Ad Manager says</ExtLink> it continues to read the
+            string to support its partners, although it recommends moving to GPP. That makes USPS
+            helpful information to have and track, so we classify it and show it in our charts and
+            table.
+          </p>
+        </Expandable>
 
         <Expandable summary="Why can a site’s result differ between states or crawls?">
           <p>

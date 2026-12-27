@@ -358,6 +358,11 @@
   vertical-align: middle;
 }
 
+/* entries that can be linked to directly */
+.lm-details[id] {
+  scroll-margin-top: 16px;
+}
+
 /* ── State blocks ── */
 .lm-state {
   margin: 0 0 14px;
@@ -381,7 +386,8 @@
 
 @media screen and (max-width: 600px) {
   .lm-section,
-  .lm-state {
+  .lm-state,
+  .lm-details[id] {
     scroll-margin-top: 60px;
   }
 

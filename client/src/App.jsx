@@ -66,7 +66,7 @@ function CautionIcon({ size = 14 }) {
   );
 }
 
-function USPSNotice({ marginTop = 16 }) {
+function USPSNotice({ marginTop = 16, onLearnMore }) {
   return (
     <div
       role="status"
@@ -85,7 +85,25 @@ function USPSNotice({ marginTop = 16 }) {
       }}
     >
       <CautionIcon size={16} />
-      <span>USPS does not impact compliance result.</span>
+      <span>
+        USPS does not impact compliance result.{" "}
+        <button
+          type="button"
+          onClick={onLearnMore}
+          style={{
+            padding: 0,
+            background: "none",
+            border: 0,
+            font: "inherit",
+            fontWeight: 600,
+            color: "inherit",
+            textDecoration: "underline",
+            cursor: "pointer",
+          }}
+        >
+          Learn why.
+        </button>
+      </span>
     </div>
   );
 }
@@ -523,7 +541,10 @@ function App() {
     if (!pendingScrollId) return;
     const raf1 = requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        document.getElementById(pendingScrollId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        const target = document.getElementById(pendingScrollId);
+        // A link to a single FAQ entry should show its answer.
+        if (target?.tagName === "DETAILS") target.open = true;
+        target?.scrollIntoView({ behavior: "smooth", block: "start" });
         setPendingScrollId(null);
       });
     });
@@ -1362,7 +1383,10 @@ function App() {
 
       {selectedState === "NJ_NY" && <NJIPNotice onClick={goToNJIssuePage} />}
       {tableSelectedSeries.some((k) => k.startsWith("usps|")) && (
-        <USPSNotice marginTop={selectedState === "NJ_NY" ? 8 : 16} />
+        <USPSNotice
+          marginTop={selectedState === "NJ_NY" ? 8 : 16}
+          onLearnMore={() => goToSection("learn-faq-usps")}
+        />
       )}
     </div>
   );
@@ -1456,6 +1480,7 @@ function App() {
         selectedStates={selectedStates}
         setSelectedStates={setSelectedStates}
         onNavigateToNJIssue={goToNJIssuePage}
+        onNavigateToUSPSFaq={() => goToSection("learn-faq-usps")}
         tableSelectedState={selectedState}
         chartType={chartType}
         setChartType={setChartType}

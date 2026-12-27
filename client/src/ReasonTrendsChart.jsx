@@ -485,6 +485,7 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
   selectedStates,
   setSelectedStates,
   onNavigateToNJIssue,
+  onNavigateToUSPSFaq,
   chartType,
   setChartType,
   activeChart,
@@ -1172,7 +1173,25 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
                           }}
                         >
                           <CautionIcon size={16} />
-                          <span>USPS does not impact compliance result.</span>
+                          <span>
+                            USPS does not impact compliance result.{" "}
+                            <button
+                              type="button"
+                              onClick={() => onNavigateToUSPSFaq?.()}
+                              style={{
+                                padding: 0,
+                                background: "none",
+                                border: 0,
+                                font: "inherit",
+                                fontWeight: 600,
+                                color: "inherit",
+                                textDecoration: "underline",
+                                cursor: "pointer",
+                              }}
+                            >
+                              Learn why.
+                            </button>
+                          </span>
                         </div>
                       )}
                     </div>
