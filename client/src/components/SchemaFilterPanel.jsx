@@ -166,10 +166,11 @@ function StatusPills({ tokenFor, selectedSet, onToggle, size, label, description
               type="button"
               className={status === "other" ? "sfp__other-label" : `sfp__status-pill${sizeClass}${active ? " sfp__status-pill--on" : ""}`}
               aria-pressed={active}
+              aria-label={status === "other" && size === "sm" ? STATUS_LABELS.other : undefined}
               onClick={() => onToggle([token], active, all.map((o) => o.token).filter((t) => t !== token))}
               style={status === "other" ? undefined : { borderColor: color, color: active ? "#07122b" : color, background: active ? `${color}22` : undefined }}
             >
-              {STATUS_LABELS[status]}
+              {status === "other" && size === "sm" ? "⋯" : STATUS_LABELS[status]}
             </button>
           </Tooltip>
         );
