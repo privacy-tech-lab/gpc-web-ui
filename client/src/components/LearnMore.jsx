@@ -229,6 +229,46 @@ function jumpTo(id) {
   });
 }
 
+/* ---------- FAQ references ---------- */
+
+// One place for the questions, so each link reads exactly like its FAQ entry.
+const FAQ = {
+  technical: { id: "learn-faq-technical", question: "How does GPC work technically?" },
+  cookies: { id: "learn-faq-cookies", question: "What are cookies, and how are they related to GPC?" },
+  cookieOptOut: {
+    id: "learn-faq-cookie-opt-out",
+    question: "How is opting out of cookies different from using GPC?",
+  },
+  noSignal: {
+    id: "learn-faq-no-signal",
+    question: "Why isn’t a site with no sign of GPC support marked as Did Not Opt Out?",
+  },
+  gpp: { id: "learn-faq-gpp", question: "How are multiple GPP sections treated?" },
+  usps: { id: "learn-faq-usps", question: "Why is USPS collected and not used?" },
+  differ: {
+    id: "learn-faq-differ",
+    question: "Why can a site’s result differ between states or crawls?",
+  },
+  njny: { id: "learn-faq-njny", question: "Why is the New Jersey data labeled NJ/NY?" },
+};
+
+// Opens the FAQ entry first, then scrolls to it.
+function openFaq(id) {
+  const entry = document.getElementById(id);
+  if (!entry) return;
+  entry.open = true;
+  entry.querySelector("summary")?.focus({ preventScroll: true });
+  jumpTo(id);
+}
+
+function FaqRef({ faq }) {
+  return (
+    <p className="lm-faqref">
+      FAQ: <LinkButton onClick={() => openFaq(faq.id)}>{faq.question}</LinkButton>
+    </p>
+  );
+}
+
 /* ---------- Page ---------- */
 
 export default function LearnMore({
@@ -343,7 +383,6 @@ export default function LearnMore({
               <span>Ads, data brokers</span>
             </div>
           </div>
-          <figcaption></figcaption>
         </figure>
         <p>
           <ExtLink href={URLS.gpc}>Global Privacy Control (GPC)</ExtLink> is a signal sent from 
@@ -352,12 +391,8 @@ export default function LearnMore({
           once in your browser. Where state law requires it, covered businesses must then stop
           selling or sharing your personal information.
         </p>
-        <p>
-          Behind the scenes, your browser sends GPC as an HTTP header (<code>Sec-GPC: 1</code>) with
-          each request. A site’s code can also read it through a JavaScript property
-          (<code>navigator.globalPrivacyControl</code>). The specification is maintained through the{" "}
-          <ExtLink href={URLS.w3cPrivacyWg}>W3C Privacy Working Group</ExtLink>.
-        </p>
+        <FaqRef faq={FAQ.cookieOptOut} />
+        <FaqRef faq={FAQ.technical} />
         <p>
           In a growing number of states, honoring GPC is the law. California, Colorado, Connecticut and New
           Jersey, among others, require covered businesses to treat it as a valid opt-out request.
@@ -392,6 +427,7 @@ export default function LearnMore({
           the page read the string before they use the visitor’s data, so the opt-out reaches them
           without the visitor doing anything else.
         </p>
+        <FaqRef faq={FAQ.cookies} />
         <p>
           Privacy strings are <em>technical evidence</em>; they show what a site’s code did after
           it received GPC. We measure each one by comparing it before and after GPC is sent and
@@ -399,11 +435,6 @@ export default function LearnMore({
           <LinkButton onClick={() => jumpTo("learn-compliance")}>How we decide a site’s result</LinkButton>{" "}
           section explains how these classifications are combined into one result.
         </p>
-        <p>
-          The <LinkButton onClick={() => onNavigate?.("gpp")}>GPC Breakdown</LinkButton> chart shows
-          each privacy string before and after GPC was sent.
-        </p>
-
         <h5 className="lm-subhead">GPP</h5>
         <p>
           The Global Privacy Protocol is an industry standard from <ExtLink href={URLS.iabTechLab}>IAB Tech Lab</ExtLink> that websites and
@@ -411,6 +442,7 @@ export default function LearnMore({
           section for the US nationally and for individual states, and each section records
           opt-outs such as SaleOptOut, SharingOptOut and TargetedAdvertisingOptOut.
         </p>
+        <FaqRef faq={FAQ.gpp} />
         <Expandable summary="GPP classification sheet">
           <p className="lm-fine">
             In the before and after columns, 1 means opted out, 2 means did not opt out and 0 means
@@ -455,8 +487,9 @@ export default function LearnMore({
           The US Privacy String is a four-character code from IAB Tech Lab whose third character
           records whether the visitor opted out of the sale of their data (Y for yes, N for no).
           While widely used, it is considered deprecated and has been replaced by GPP,
-          so we don’t use it to calculate compliance results. We still classify it and show it in our charts and table.
+          so we don’t use it to calculate compliance results.
         </p>
+        <FaqRef faq={FAQ.usps} />
         <Expandable summary="USPS classification sheet">
           <p className="lm-fine">
             The * stands for a character in that position that can be Y, N or -. “Invalid” means a
@@ -565,7 +598,6 @@ export default function LearnMore({
             <g className="lm-merge__result">
               <rect x="81" y="148" width="260" height="44" rx="7" />
               <text className="lm-merge__title" x="211" y="174">Overall compliance result</text>
-              <text x="211" y="182"></text>
             </g>
           </svg>
         </figure>
@@ -589,6 +621,7 @@ export default function LearnMore({
           </dt>
           <dd>There is no usable evidence: every signal is Other.</dd>
         </dl>
+        <FaqRef faq={FAQ.noSignal} />
 
         <h4>The rules</h4>
         <Expandable summary="Technical Compliance Result rules">
@@ -659,14 +692,10 @@ export default function LearnMore({
         <p>
           Many sites decide which privacy rules to apply based on where a visitor is, so we run a
           separate crawl for each state. Connecticut crawls are run from Wesleyan University, in Connecticut.
-          For crawls in other states, we use a VPN server in that state. The New Jersey
-          crawl came through a server whose IP address geolocates to New York, so we label it
-          NJ/NY.{" "}
-          <LinkButton onClick={() => onNavigateToNJIssue?.("learn-data")}>
-            Read our NJ/NY investigation
-          </LinkButton>
-          .
+          For crawls in other states, we use a VPN server in that state.
         </p>
+        <FaqRef faq={FAQ.njny} />
+        <FaqRef faq={FAQ.differ} />
         <p>
           The crawler’s code is on <ExtLink href={URLS.crawler}>GitHub</ExtLink>, and you can use it to
           run your own custom crawls.
@@ -728,12 +757,7 @@ export default function LearnMore({
           <p>
             Since July 15, 2025, the New Jersey Data Privacy Act has required businesses to honor
             universal opt-out mechanisms such as GPC. Official documentation:{" "}
-            <ExtLink href={URLS.nj}>NJ Data Privacy Law FAQ</ExtLink>. Our NJ data came through a
-            server that geolocates to New York,{" "}
-            <LinkButton onClick={() => onNavigateToNJIssue?.("learn-laws-nj")}>
-              read why
-            </LinkButton>
-            .
+            <ExtLink href={URLS.nj}>NJ Data Privacy Law FAQ</ExtLink>.
           </p>
         </article>
 
@@ -794,17 +818,55 @@ export default function LearnMore({
       <section className="lm-section" id="learn-faq" aria-labelledby="learn-faq-h">
         <h3 id="learn-faq-h">Frequently asked questions</h3>
 
-        <Expandable summary="How is GPC related to cookies?">
+        <Expandable id={FAQ.technical.id} summary={FAQ.technical.question}>
           <p>
-            GPC is not a cookie. Your browser sends it along with each request, so clearing your
-            cookies doesn’t turn it off, and turning it on doesn’t block or delete cookies. The two
-            meet when a site receives GPC: it may record your opt-out in a cookie, such as
-            OptanonConsent or one holding a privacy string. We read those cookies to see how a site
-            responded.
+            When GPC is on, your browser adds an HTTP header, <code>Sec-GPC: 1</code>, to the
+            requests it sends, both to the site you’re visiting and to third parties that the page
+            loads. A server can read the header as soon as a request arrives. When GPC is off, the
+            header isn’t sent.
+          </p>
+          <p>
+            Code running on the page can read the same choice through a JavaScript property,{" "}
+            <code>navigator.globalPrivacyControl</code>, which is <code>true</code> when GPC is on.
+            A consent banner, for example, can check it and record an opt-out.
+          </p>
+          <p>
+            The signal doesn’t block anything by itself. It states your choice, and the site has to
+            act on it. The specification is maintained through the{" "}
+            <ExtLink href={URLS.w3cPrivacyWg}>W3C Privacy Working Group</ExtLink>.
           </p>
         </Expandable>
 
-        <Expandable summary="Why isn’t a site with no sign of GPC support marked as Did Not Opt Out?">
+        <Expandable id={FAQ.cookies.id} summary={FAQ.cookies.question}>
+          <p>
+            Cookies are small pieces of data that websites store in your browser. They can keep you
+            logged in, remember your preferences or, especially when set by third parties, help
+            track what you do across sites.
+          </p>
+          <p>
+            GPC is not a cookie. It is a signal your browser sends along with its requests, so
+            clearing your cookies doesn’t turn it off, and turning it on doesn’t block or delete
+            cookies. The two meet when a site receives GPC: it may record your opt-out in a cookie,
+            such as OptanonConsent or one holding a privacy string. We read those cookies to see how
+            a site responded.
+          </p>
+        </Expandable>
+
+        <Expandable id={FAQ.cookieOptOut.id} summary={FAQ.cookieOptOut.question}>
+          <p>
+            Opting out through a cookie banner usually applies only to that website, in that
+            browser. What it covers depends on the choices the banner offers. The site often saves
+            your answer in a cookie, so if you clear your cookies, you may have to choose again.
+          </p>
+          <p>
+            GPC is a setting you turn on once, and your browser then sends it to every site you
+            visit. It asks sites to opt you out of the sale and sharing of your personal data. It
+            doesn’t reject all cookies, so sites can still use cookies for things like keeping you
+            logged in. Whether a site has to honor it depends on the laws that apply.
+          </p>
+        </Expandable>
+
+        <Expandable id={FAQ.noSignal.id} summary={FAQ.noSignal.question}>
           <p>
             Because finding nothing doesn’t show that a site ignored the request. It may act on GPC
             behind the scenes, where we can’t see it. It also may not sell or share personal data,
@@ -813,7 +875,7 @@ export default function LearnMore({
           </p>
         </Expandable>
 
-        <Expandable summary="How are multiple GPP sections treated?">
+        <Expandable id={FAQ.gpp.id} summary={FAQ.gpp.question}>
           <p>
             We only analyze sections for the jurisdiction of the crawl, so a California crawl
             ignores a Colorado section. Where sections overlap, such as US National and California,
@@ -832,8 +894,7 @@ export default function LearnMore({
           </ul>
         </Expandable>
 
-
-        <Expandable id="learn-faq-usps" summary="Why is USPS collected and not used?">
+        <Expandable id={FAQ.usps.id} summary={FAQ.usps.question}>
           <p>
             The US Privacy String (USPS) is deprecated: IAB Tech Lab replaced it with GPP. We
             don’t know whether every ad network that once read it still responds to it, so it
@@ -850,13 +911,25 @@ export default function LearnMore({
           </p>
         </Expandable>
 
-        <Expandable summary="Why can a site’s result differ between states or crawls?">
+        <Expandable id={FAQ.differ.id} summary={FAQ.differ.question}>
           <p>
             Many sites decide how to respond based on where a visitor appears to be, and the laws
             differ by state. We also analyze only the GPP sections for the state being crawled.
             Over time, sites can change their code, their consent banner or their Well-known file.
             A page may also load differently from one visit to the next. A result describes what we
             observed in one crawl, from one location.
+          </p>
+        </Expandable>
+
+        <Expandable id={FAQ.njny.id} summary={FAQ.njny.question}>
+          <p>
+            Our New Jersey crawl runs through a VPN server that is physically in New Jersey, but its
+            IP address geolocates to New York, so websites may treat the crawler as a New York
+            visitor. We label that data NJ/NY to show both.{" "}
+            <LinkButton onClick={() => onNavigateToNJIssue?.(FAQ.njny.id)}>
+              Read our NJ/NY investigation
+            </LinkButton>
+            .
           </p>
         </Expandable>
       </section>

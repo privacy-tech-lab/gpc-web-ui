@@ -467,9 +467,28 @@
 .lm-table--class .lm-pill.lm-pill--short {
   white-space: nowrap;
 }
+/* ── Frame around the two diagrams ── */
+.lm-flow,
+.lm-merge {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+/* ── Pointer to a related FAQ entry ── */
+.lm p.lm-faqref {
+  color: #475569;
+  font-size: 0.9375rem;
+}
+
+.lm p.lm-faqref + p.lm-faqref {
+  margin-top: -8px;
+}
+
 /* ── GPC overview figure (top of page) ── */
 .lm-flow {
-  margin: 24px 0 0;
+  margin: 24px 0 20px;
+  padding: 16px;
 }
 
 .lm-flow__row {
@@ -634,8 +653,10 @@
 
 /* ── How signals combine (compliance result breakdown) ── */
 .lm-merge {
-  max-width: 520px;
+  box-sizing: border-box;
+  max-width: 560px;
   margin: 20px auto;
+  padding: 20px;
 }
 
 .lm-merge svg {
