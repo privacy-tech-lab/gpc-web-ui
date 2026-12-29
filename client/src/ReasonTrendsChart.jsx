@@ -498,7 +498,7 @@ const ReasonTrendsChart = memo(function ReasonTrendsChart({
 }) {
   const [stateMonthToAllRecords, setStateMonthToAllRecords] = useState({});
   const [stateMonthToSchemaAvailability, setStateMonthToSchemaAvailability] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true); // keeps saved filters until options load
   const [error, setError] = useState("");
   const [showDataLabels, setShowDataLabels] = useState("off");
   const [rainbowize, setRainbowize] = useState(false);

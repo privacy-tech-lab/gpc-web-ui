@@ -130,7 +130,7 @@ export default function ChartSchemaFilterPanel({
       </div>
 
       {specialOptions.length > 0 && (
-        <div className="csfp__specials-section" style={{ padding: "8px 0 12px" }}>
+        <div className="csfp__specials-section csfp__group">
           <div ref={menuRef} className="csfp__result-title">
             <Tooltip content={technical ? TECHNICAL_SECTION_DESCRIPTION : COMPLIANCE_SECTION_DESCRIPTION} position="top">
               <h4 style={{ ...SECTION_TITLE_STYLE, margin: 0 }}>{RESULT_MODE_LABELS[resultMode]}s</h4>
@@ -202,7 +202,7 @@ export default function ChartSchemaFilterPanel({
         </div>
       )}
 
-      <div className="csfp__schema-panel" style={{ width: "100%" }}>
+      <div className="csfp__schema-panel csfp__group">
         <Tooltip content={PRIVACY_SECTION_DESCRIPTION} position="top">
           <h4 style={SECTION_TITLE_STYLE}>Privacy Signals</h4>
         </Tooltip>

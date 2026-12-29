@@ -1039,7 +1039,7 @@ tbody tr:hover td.col-sticky {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 10px;
+  padding: 10px 14px;
   background: #f8fafc;
   border-radius: 8px;
   border: 1px solid #e2e8f0;
@@ -1048,12 +1048,12 @@ tbody tr:hover td.col-sticky {
 .sfp__gpp-state-detail {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sfp__gpp-state-detail + .sfp__gpp-state-detail {
-  margin-top: 2px;
-  padding-top: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
   border-top: 1px solid #e2e8f0;
 }
 
@@ -1062,25 +1062,24 @@ tbody tr:hover td.col-sticky {
   font-weight: 800;
   color: #374151;
   letter-spacing: 0.04em;
+  min-width: 28px;
 }
 
-/* Label on the left, pills on one line to its right (wrapping only if needed). */
 .sfp__gpp-fields {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 16px;
+  flex: 1;
 }
 
 .sfp__gpp-field-row {
-  display: grid;
-  grid-template-columns: 70px minmax(0, 1fr);
-  column-gap: 4px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .sfp__gpp-field-label {
-  padding-top: 4px;
-  white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
   color: #6b7280;
@@ -1094,7 +1093,7 @@ tbody tr:hover td.col-sticky {
 
 .sfp__gpp-field-pills {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
@@ -2420,65 +2419,15 @@ th.th--drop-right {
   }
 }
 
-/* Tighter pills inside the GPP rows so all three fit on one line. */
-.sfp__gpp-field-pills .sfp__status-pill--sm {
-  padding: 3px 6px;
+/* Light outline around the results group and the privacy signals group. */
+.csfp__group {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
 }
 
-.sfp__gpp-field-pills .sfp__other-label {
-  padding: 3px 1px 3px 7px;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.25;
-}
-
-.sfp__gpp-field-pills .sfp__other-arrow {
-  padding: 0 6px 0 2px;
-  font-size: 8px;
-  line-height: 1.25;
-}
-
-/* Match the height of the neighboring GPP pills. */
-.sfp__gpp-field-pills .sfp__other-pill {
-  align-self: flex-start;
-}
-
-.sfp__gpp-field-pills .sfp__other-label,
-.sfp__gpp-field-pills .sfp__other-arrow {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-}
-
-.sfp__other-pill > .tooltip-wrapper {
-  display: flex;
-}
-
-.sfp__gpp-field-label {
-  font-size: 10.5px;
-}
-
-.sfp__gpp-field-pills .sfp__status-pill--sm.sfp__other-pill {
-  padding: 0;
-}
-
-.sfp__gpp-field-pills .sfp__other-label,
-.sfp__gpp-field-pills .sfp__other-arrow {
-  min-height: 21px;
-}
-
-/* In a narrow panel, put each field label above its pills instead of beside them. */
-.sfp__gpp-detail {
-  container-type: inline-size;
-}
-
-@container (max-width: 270px) {
-  .sfp__gpp-field-row {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 2px;
-  }
-
-  .sfp__gpp-field-label {
-    padding-top: 0;
-  }
+.csfp__group + .csfp__group {
+  margin-top: 12px;
 }

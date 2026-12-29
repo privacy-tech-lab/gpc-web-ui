@@ -510,8 +510,6 @@ function App() {
       case "table":
         setShowOverview(false);
         setViewMode("table");
-        setTableSelectedSeries((prev) => prev.filter((key) => !isStateSensitiveSeries(key)));
-        setExpandedFilterCategories({});
         setPendingScrollId("page-top");
         break;
       default:
@@ -652,23 +650,6 @@ function App() {
       setCurrentPage(1);
     }
   }, [selectedState, selectedTimePeriod]);
-
-  useEffect(() => {
-    if (viewMode === "table") {
-      setTableSelectedSeries((prevSeries) =>
-        prevSeries.filter((key) => !isStateSensitiveSeries(key))
-      );
-      setExpandedFilterCategories((prev) => {
-        const next = { ...prev };
-        Object.keys(next).forEach((cat) => {
-          if (["gpp", "usps", "optanon", "well_known"].includes(cat.toLowerCase())) {
-            next[cat] = false;
-          }
-        });
-        return next;
-      });
-    }
-  }, [viewMode]);
 
   useEffect(() => {
     setTableSelectedSeries((prevSeries) =>
