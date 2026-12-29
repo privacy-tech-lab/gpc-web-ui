@@ -1047,9 +1047,8 @@ tbody tr:hover td.col-sticky {
 
 .sfp__gpp-state-detail {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .sfp__gpp-state-detail + .sfp__gpp-state-detail {
@@ -1078,7 +1077,6 @@ tbody tr:hover td.col-sticky {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  padding-left: 10px;
 }
 
 .sfp__gpp-field-label {
@@ -1406,6 +1404,7 @@ html {
   border-radius: 10px;
   color: #1f2937;
   font: inherit;
+  line-height: normal;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
@@ -2129,6 +2128,19 @@ html {
     max-width: 42vw;
   }
 
+  #table-scroll th.col-sticky {
+    left: auto;
+    z-index: 1;
+    box-shadow: none;
+  }
+
+  #table-scroll td.col-sticky {
+    position: relative;
+    left: auto;
+    z-index: auto;
+    box-shadow: none;
+  }
+
   #pager {
     flex-direction: column;
     align-items: stretch;
@@ -2237,4 +2249,185 @@ html {
   .chip {
     padding: 5px 9px;
   }
+}
+/* Specificity beats .sfp__status-pill and its --sm variant. */
+.sfp__status-pill.sfp__other-pill {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sfp__other-label,
+.sfp__other-arrow {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: normal;
+  cursor: pointer;
+}
+
+.sfp__other-label {
+  padding: 3px 4px 3px 10px;
+}
+
+.sfp__other-arrow {
+  padding: 0 7px 0 5px;
+}
+
+.sfp__other-arrow:hover,
+.sfp__other-arrow--active {
+  background: #47556922;
+}
+
+.sfp__status-pill--sm .sfp__other-label {
+  padding: 2px 3px 2px 8px;
+}
+
+.sfp__family-name {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Tooltip wrappers don't shrink by default, which stops long names wrapping. */
+.sfp__family-name > .tooltip-wrapper:first-child {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.csfp__result-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.csfp__result-arrow {
+  border: 1px solid #cbd5e1;
+  border-radius: 9999px;
+  background: transparent;
+  color: #475569;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.csfp__result-arrow:hover {
+  background: #f1f5f9;
+}
+
+.csfp__result-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  margin-top: 4px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.csfp__result-option {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 6px 10px;
+  text-align: left;
+  font-size: 13px;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.csfp__result-option:hover {
+  background: #f1f5f9;
+}
+
+.csfp__result-option--on {
+  font-weight: 700;
+  background: #e8f5e9;
+}
+
+/* Column drag-and-drop in the data table header */
+th.th--dragging {
+  opacity: 0.45;
+}
+
+th.th--drop-left {
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+th.th--drop-right {
+  box-shadow: inset -3px 0 0 var(--brand);
+}
+
+
+/* Side nav: Learn More subsections */
+.side-nav__sublist {
+  margin: 0;
+  padding: 4px 0 8px;
+  list-style: none;
+}
+
+.side-nav__subitem {
+  width: 100%;
+  /* 52px lines the text up with the labels above (18 padding + 20 icon + 14 gap) */
+  padding: 8px 12px 8px 52px;
+  background: none;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  color: var(--muted, #64748b);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.side-nav__subitem:hover {
+  background: var(--bg, #f1f5f9);
+  color: var(--text, #0f172a);
+}
+
+.side-nav__subitem:focus-visible {
+  outline: 2px solid var(--brand, #228b22);
+  outline-offset: -2px;
+}
+
+.side-nav__subitem[aria-current="true"] {
+  border-left-color: var(--brand, #228b22);
+  color: var(--brand-dark, #15803d);
+  font-weight: 600;
+}
+
+/* Phones use the "jump to" strip on the page instead of the bottom bar */
+@media screen and (max-width: 600px) {
+  .side-nav__sublist {
+    display: none;
+  }
+}
+
+/* Light outline around the results group and the privacy signals group. */
+.csfp__group {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+.csfp__group + .csfp__group {
+  margin-top: 12px;
 }

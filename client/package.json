@@ -8,7 +8,8 @@
     "build": "vite build",
     "test": "node --test 'src/**/*.test.js' 'vite-plugins/**/*.test.js'",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "add-crawl": "node scripts/add-crawl.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-rsc": "^0.5.41",
@@ -30,6 +31,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.1",
+    "hyparquet-writer": "^0.18.10",
     "vite": "^8.4.5"
   },
   "overrides": {

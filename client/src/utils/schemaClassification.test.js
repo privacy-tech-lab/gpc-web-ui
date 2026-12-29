@@ -6,6 +6,8 @@ import {
   getSchemaTokenDescription,
   getSchemaTokenLabel,
   isSchemaRowNonCompliant,
+  schemaMatchesToken,
+  getResultForMode,
   parseJsonLike,
   parseSchemaClassificationCell,
   parseSchemaToken,
@@ -257,7 +259,7 @@ test("parseSchemaClassificationCell – USPS all valid statuses accepted", () =>
 
 test("parseSchemaClassificationCell – USPS rejects unsupported status", () => {
   const result = parseSchemaClassificationCell(
-    JSON.stringify({ usps: { status: "invalid" } })
+    JSON.stringify({ usps: { status: "bogus" } })
   );
   assert.match(result.parseError, /unsupported status/);
   assert.deepEqual(result.tokens, []);
@@ -281,12 +283,11 @@ test("parseSchemaClassificationCell – optanonConsent valid statuses", () => {
   }
 });
 
-test("parseSchemaClassificationCell – optanonConsent rejects not_applicable", () => {
-  // not_applicable is NOT in optanonConsent's allowed set
+test("parseSchemaClassificationCell – optanonConsent accepts not_applicable", () => {
   const result = parseSchemaClassificationCell(
     JSON.stringify({ optanonConsent: { status: "not_applicable" } })
   );
-  assert.match(result.parseError, /unsupported status/);
+  assert.equal(result.parseError, null);
 });
 
 // ─── wellKnown specific validation ────────────────────────────────────────────
@@ -300,11 +301,11 @@ test("parseSchemaClassificationCell – wellKnown accepts invalid status", () =>
   assert.deepEqual(result.tokens, ["wellKnown|invalid"]);
 });
 
-test("parseSchemaClassificationCell – wellKnown rejects not_applicable", () => {
+test("parseSchemaClassificationCell – wellKnown accepts not_applicable", () => {
   const result = parseSchemaClassificationCell(
     JSON.stringify({ wellKnown: { status: "not_applicable" } })
   );
-  assert.match(result.parseError, /unsupported status/);
+  assert.equal(result.parseError, null);
 });
 
 // ─── GPP classification validation ────────────────────────────────────────────
@@ -320,7 +321,7 @@ test("parseSchemaClassificationCell – gpp rejects missing classifications arra
   const result = parseSchemaClassificationCell(
     JSON.stringify({ gpp: { someOtherKey: [] } })
   );
-  assert.match(result.parseError, /gpp.classifications must be an array/);
+  assert.match(result.parseError, /classifications array is missing or invalid/);
 });
 
 test("parseSchemaClassificationCell – gpp empty classifications array is valid", () => {
@@ -364,7 +365,7 @@ test("parseSchemaClassificationCell – gpp rejects unsupported status", () => {
     JSON.stringify({
       gpp: {
         classifications: [
-          { state: "CA", field: "SaleOptOut", status: "invalid" },
+          { state: "CA", field: "SaleOptOut", status: "bogus" },
         ],
       },
     })
@@ -646,106 +647,25 @@ test("sortSchemaTokens – falls back to string compare for malformed tokens", (
 
 // ─── isSchemaRowNonCompliant ──────────────────────────────────────────────────
 
-test("isSchemaRowNonCompliant – returns true when usps is did_not_opt_out", () => {
-  const result = parseSchemaClassificationCell(
-    JSON.stringify({
-      usps: { status: "did_not_opt_out" },
-      optanonConsent: null,
-      wellKnown: null,
-      gpp: null,
-    })
-  );
-  assert.equal(isSchemaRowNonCompliant(result), true);
-});
 
-test("isSchemaRowNonCompliant – returns true when optanonConsent is did_not_opt_out", () => {
-  const result = parseSchemaClassificationCell(
-    JSON.stringify({
-      usps: { status: "opted_out" },
-      optanonConsent: { status: "did_not_opt_out" },
-      wellKnown: null,
-      gpp: null,
-    })
-  );
-  assert.equal(isSchemaRowNonCompliant(result), true);
-});
 
-test("isSchemaRowNonCompliant – ignores wellKnown (separate compliance dimension)", () => {
-  const result = parseSchemaClassificationCell(
-    JSON.stringify({ wellKnown: { status: "did_not_opt_out" } })
-  );
-  assert.equal(isSchemaRowNonCompliant(result), false);
-});
 
-test("isSchemaRowNonCompliant – returns true when any gpp classification is did_not_opt_out", () => {
-  const result = parseSchemaClassificationCell(
-    JSON.stringify({
-      usps: { status: "opted_out" },
-      gpp: {
-        classifications: [
-          { state: "CA", field: "SaleOptOut", status: "opted_out" },
-          { state: "CA", field: "SharingOptOut", status: "did_not_opt_out" },
-        ],
-      },
-    })
-  );
-  assert.equal(isSchemaRowNonCompliant(result), true);
-});
 
-test("isSchemaRowNonCompliant – returns false when all entries are opted_out", () => {
-  const result = parseSchemaClassificationCell(
-    JSON.stringify({
-      usps: { status: "opted_out" },
-      optanonConsent: { status: "opted_out" },
-      wellKnown: { status: "opted_out" },
-      gpp: {
-        classifications: [
-          { state: "US", field: "SaleOptOut", status: "opted_out" },
-        ],
-      },
-    })
-  );
-  assert.equal(isSchemaRowNonCompliant(result), false);
-});
 
-test("isSchemaRowNonCompliant – returns false for all-null sections (no privacy strings)", () => {
-  const result = parseSchemaClassificationCell(
-    JSON.stringify({
-      usps: null,
-      optanonConsent: null,
-      wellKnown: null,
-      gpp: null,
-    })
-  );
-  assert.equal(isSchemaRowNonCompliant(result), false);
-});
 
-test("isSchemaRowNonCompliant – returns false for invalid_missing and not_applicable statuses", () => {
-  const result = parseSchemaClassificationCell(
-    JSON.stringify({
-      usps: { status: "not_applicable" },
-      optanonConsent: { status: "invalid_missing" },
-      wellKnown: null,
-      gpp: null,
-    })
-  );
-  assert.equal(isSchemaRowNonCompliant(result), false);
-});
 
-test("isSchemaRowNonCompliant – returns false for empty entries (parse error case)", () => {
-  const result = parseSchemaClassificationCell("{not-json");
-  assert.equal(isSchemaRowNonCompliant(result), false);
-});
 
-test("isSchemaRowNonCompliant – returns false for null input", () => {
-  assert.equal(isSchemaRowNonCompliant(null), false);
-  assert.equal(isSchemaRowNonCompliant(undefined), false);
-  assert.equal(isSchemaRowNonCompliant({}), false);
-});
 
-test("isSchemaRowNonCompliant – returns false for schemaResult with non-array entries", () => {
-  assert.equal(isSchemaRowNonCompliant({ entries: "not-array" }), false);
-});
+
+
+
+
+
+
+
+
+
+
 
 // ─── Round-trip: buildSchemaToken → parseSchemaToken ─────────────────────────
 
@@ -778,7 +698,6 @@ test("CSV cell – yelp.com: usps null, optanonConsent opted_out, wellKnown opte
   assert.equal(result.parseError, null);
   assert.equal(result.parsed.site, "yelp.com");
   assert.deepEqual(result.tokens, ["optanonConsent|opted_out", "wellKnown|opted_out"]);
-  assert.equal(isSchemaRowNonCompliant(result), false);
 });
 
 test("CSV cell – fandom.com: usps + optanonConsent opted_out, wellKnown null, gpp null", () => {
@@ -787,7 +706,6 @@ test("CSV cell – fandom.com: usps + optanonConsent opted_out, wellKnown null, 
   const result = parseSchemaClassificationCell(cell);
   assert.equal(result.parseError, null);
   assert.deepEqual(result.tokens, ["usps|opted_out", "optanonConsent|opted_out"]);
-  assert.equal(isSchemaRowNonCompliant(result), false);
 });
 
 test("CSV cell – buzzfeed.com: usps+optanon opted_out, gpp CA SaleOptOut+SharingOptOut opted_out", () => {
@@ -801,34 +719,30 @@ test("CSV cell – buzzfeed.com: usps+optanon opted_out, gpp CA SaleOptOut+Shari
     "gpp|CA|SaleOptOut|opted_out",
     "gpp|CA|SharingOptOut|opted_out",
   ]);
-  assert.equal(isSchemaRowNonCompliant(result), false);
   assert.equal(result.labels["gpp|CA|SaleOptOut|opted_out"], "GPP: CA Sale Opt Out (Opted Out)");
 });
 
-test("CSV cell – urbandictionary.com: usps only, did_not_opt_out → non-compliant", () => {
+test("CSV cell – urbandictionary.com: usps only, did_not_opt_out", () => {
   const cell =
     '{"$schema":"./compliance_classification_schema.json","schemaVersion":"1.0.0","site":"urbandictionary.com","usps":{"status":"did_not_opt_out"},"optanonConsent":null,"wellKnown":null,"gpp":null}';
   const result = parseSchemaClassificationCell(cell);
   assert.equal(result.parseError, null);
   assert.deepEqual(result.tokens, ["usps|did_not_opt_out"]);
-  assert.equal(isSchemaRowNonCompliant(result), true);
 });
 
-test("CSV cell – thehill.com: usps+optanon both did_not_opt_out → non-compliant", () => {
+test("CSV cell – thehill.com: usps+optanon both did_not_opt_out", () => {
   const cell =
     '{"$schema":"./compliance_classification_schema.json","schemaVersion":"1.0.0","site":"thehill.com","usps":{"status":"did_not_opt_out"},"optanonConsent":{"status":"did_not_opt_out"},"wellKnown":null,"gpp":null}';
   const result = parseSchemaClassificationCell(cell);
   assert.equal(result.parseError, null);
   assert.deepEqual(result.tokens, ["usps|did_not_opt_out", "optanonConsent|did_not_opt_out"]);
-  assert.equal(isSchemaRowNonCompliant(result), true);
 });
 
-test("CSV cell – cheatsheet.com: usps opted_out, GPP US all 3 fields did_not_opt_out → non-compliant", () => {
+test("CSV cell – cheatsheet.com: usps opted_out, GPP US all 3 fields did_not_opt_out", () => {
   const cell =
     '{"$schema":"./compliance_classification_schema.json","schemaVersion":"1.0.0","site":"cheatsheet.com","usps":{"status":"opted_out"},"optanonConsent":null,"wellKnown":null,"gpp":{"classifications":[{"state":"US","field":"SaleOptOut","status":"did_not_opt_out"},{"state":"US","field":"SharingOptOut","status":"did_not_opt_out"},{"state":"US","field":"TargetedAdvertisingOptOut","status":"did_not_opt_out"}]}}';
   const result = parseSchemaClassificationCell(cell);
   assert.equal(result.parseError, null);
-  assert.equal(isSchemaRowNonCompliant(result), true);
   assert.deepEqual(result.tokens, [
     "usps|opted_out",
     "gpp|US|SaleOptOut|did_not_opt_out",
@@ -843,7 +757,6 @@ test("CSV cell – realtor.com: all sections null → no tokens, not non-complia
   const result = parseSchemaClassificationCell(cell);
   assert.equal(result.parseError, null);
   assert.deepEqual(result.tokens, []);
-  assert.equal(isSchemaRowNonCompliant(result), false);
 });
 
 test("CSV cell – $schema extra key is silently ignored", () => {
@@ -860,7 +773,6 @@ test("CSV cell – whitespace-padded cell still parses cleanly", () => {
   const result = parseSchemaClassificationCell(cell);
   assert.equal(result.parseError, null);
   assert.deepEqual(result.tokens, ["optanonConsent|opted_out"]);
-  assert.equal(isSchemaRowNonCompliant(result), false);
 });
 
 // ─── Official example JSON fixture files ──────────────────────────────────────
@@ -931,7 +843,6 @@ const FIXTURE_USPS_WELLKNOWN_ONLY = {
 test("fixture – compliance_classification_column.example.json: mixed compliance", () => {
   const result = parseSchemaClassificationCell(JSON.stringify(FIXTURE_EXAMPLE));
   assert.equal(result.parseError, null);
-  assert.equal(isSchemaRowNonCompliant(result), true);
   assert.deepEqual(result.tokens, [
     "usps|opted_out",
     "optanonConsent|did_not_opt_out",
@@ -954,7 +865,6 @@ test("fixture – compliance_classification_column.example.json: mixed complianc
 test("fixture – compliance_classification_column.fully_compliant.example.json: all opted_out", () => {
   const result = parseSchemaClassificationCell(JSON.stringify(FIXTURE_FULLY_COMPLIANT));
   assert.equal(result.parseError, null);
-  assert.equal(isSchemaRowNonCompliant(result), false);
   // 3 top-level + 6 GPP = 9 tokens, all ending in |opted_out
   assert.equal(result.tokens.length, 9);
   assert.ok(result.tokens.every((t) => t.endsWith("|opted_out")));
@@ -965,7 +875,6 @@ test("fixture – compliance_classification_column.fully_compliant.example.json:
 test("fixture – compliance_classification_column.gpp_edge_cases.example.json: invalid_missing + did_not_opt_out", () => {
   const result = parseSchemaClassificationCell(JSON.stringify(FIXTURE_GPP_EDGE_CASES));
   assert.equal(result.parseError, null);
-  assert.equal(isSchemaRowNonCompliant(result), true);
   assert.deepEqual(result.tokens, [
     "optanonConsent|invalid_missing",
     "gpp|US|SaleOptOut|not_applicable",
@@ -987,7 +896,6 @@ test("fixture – compliance_classification_column.gpp_edge_cases.example.json: 
 test("fixture – compliance_classification_column.usps_wellknown_only.example.json: usps bad, wellKnown ok", () => {
   const result = parseSchemaClassificationCell(JSON.stringify(FIXTURE_USPS_WELLKNOWN_ONLY));
   assert.equal(result.parseError, null);
-  assert.equal(isSchemaRowNonCompliant(result), true);
   assert.deepEqual(result.tokens, ["usps|did_not_opt_out", "wellKnown|opted_out"]);
   assert.equal(result.labels["usps|did_not_opt_out"], "USPS: Did Not Opt Out");
   assert.equal(result.labels["wellKnown|opted_out"], "Well-Known: Opted Out");
@@ -1008,14 +916,13 @@ test("complex – large GPP array: US + CA,CO,CT,VA × all 3 fields, all opted_o
   const result = parseSchemaClassificationCell(JSON.stringify({ gpp: { classifications } }));
   assert.equal(result.parseError, null);
   assert.equal(result.tokens.length, 15); // 5 × 3
-  assert.equal(isSchemaRowNonCompliant(result), false);
   assert.ok(result.tokens[0].startsWith("gpp|US|"), "US should sort first");
   const nonUS = result.tokens.filter((t) => !t.startsWith("gpp|US|"));
   const statesInOrder = nonUS.map((t) => t.split("|")[1]);
   assert.deepEqual(statesInOrder, [...statesInOrder].sort());
 });
 
-test("complex – single did_not_opt_out among many opted_out GPP entries is enough for non-compliant", () => {
+test("complex – single did_not_opt_out among many opted_out GPP entries keeps its own token", () => {
   const result = parseSchemaClassificationCell(
     JSON.stringify({
       usps: { status: "opted_out" },
@@ -1033,7 +940,6 @@ test("complex – single did_not_opt_out among many opted_out GPP entries is eno
     })
   );
   assert.equal(result.parseError, null);
-  assert.equal(isSchemaRowNonCompliant(result), true);
   assert.ok(result.tokens.includes("gpp|CO|SaleOptOut|did_not_opt_out"));
 });
 
@@ -1071,6 +977,39 @@ test("complex – full payload as pre-parsed JS object (not a string) is accepte
   const result = parseSchemaClassificationCell(obj);
   assert.equal(result.parseError, null);
   assert.deepEqual(result.tokens, ["usps|opted_out", "optanonConsent|did_not_opt_out"]);
-  assert.equal(isSchemaRowNonCompliant(result), true);
 });
 
+test("complianceResult values are normalized and drive non-compliance", () => {
+  for (const [raw, expected] of [["OptedOut", "Opted Out"], ["DidNotOptOut", "Did Not Opt Out"], ["Inconsistent", "Inconclusive"], ["Inconclusive", "Inconclusive"], ["None", "None"]]) {
+    const result = parseSchemaClassificationCell({ usps: "None", complianceResult: raw });
+    assert.equal(result.complianceResult, expected);
+    assert.equal(isSchemaRowNonCompliant(result), expected === "Did Not Opt Out");
+  }
+});
+
+test("none and other filters cover absent and inconclusive signals", () => {
+  const row = parseSchemaClassificationCell({
+    usps: { complianceClassification: "Missing" },
+    optanonConsent: "None",
+    gpp: { complianceClassifications: [{ section: "usca", field: "SaleOptOut", complianceClassification: "Opted Out" }] },
+  });
+  assert.equal(row.parseError, null);
+  for (const token of ["usps|missing", "usps|other", "optanonConsent|none", "optanonConsent|other", "gpp|usca|SharingOptOut|none"]) {
+    assert.equal(schemaMatchesToken(row, token), true, token);
+  }
+  for (const token of ["usps|none", "gpp|usca|SaleOptOut|other", "gpp|usca|SaleOptOut|none"]) {
+    assert.equal(schemaMatchesToken(row, token), false, token);
+  }
+  assert.equal(schemaMatchesToken(parseSchemaClassificationCell(""), "usps|none"), false);
+});
+
+test("technicalResult is parsed separately from complianceResult", () => {
+  const cell = '{"schemaVersion": "1.2.0", "site": "yelp.com", "usps": "None", "optanonConsent": {"complianceClassification": "Did Not Opt Out"}, "gpp": "None", "wellKnown": {"complianceClassification": "Opted Out"}, "technicalResult": "DidNotOptOut", "complianceResult": "Inconclusive"}';
+  const result = parseSchemaClassificationCell(cell);
+  assert.equal(result.parseError, null);
+  assert.equal(result.technicalResult, "Did Not Opt Out");
+  assert.equal(result.complianceResult, "Inconclusive");
+  assert.equal(getResultForMode(result, "technical"), "Did Not Opt Out");
+  assert.equal(getResultForMode(result, "overall"), "Inconclusive");
+  assert.equal(parseSchemaClassificationCell({ usps: "None" }).technicalResult, "");
+});

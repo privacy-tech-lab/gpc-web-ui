@@ -14,20 +14,43 @@ const FIELD_ORDER = {
   TargetedAdvertisingOptOut: 2,
 };
 
+export const SIGNAL_STATUSES = ["opted_out", "did_not_opt_out", "not_applicable", "invalid", "missing", "none"];
+// Everything that is neither a successful opt-out nor a failure to opt out.
+export const OTHER_STATUSES = ["not_applicable", "invalid", "missing", "none"];
+
 const STATUS_ORDER = {
   opted_out: 0,
   did_not_opt_out: 1,
-  invalid_missing: 2,
-  invalid: 3,
-  not_applicable: 4,
+  other: 2,
+  not_applicable: 3,
+  invalid: 4,
+  missing: 5,
+  none: 6,
+  invalid_missing: 7,
 };
 
-const STATUS_LABELS = {
+export const STATUS_LABELS = {
   opted_out: "Opted Out",
   did_not_opt_out: "Did Not Opt Out",
-  invalid_missing: "Invalid or Missing",
-  invalid: "Invalid",
+  other: "Other",
   not_applicable: "Not Applicable",
+  invalid: "Invalid",
+  missing: "Missing",
+  none: "None",
+  invalid_missing: "Invalid or Missing", // pre-1.2.0 data only
+};
+
+export const RESULT_MODES = { OVERALL: "overall", TECHNICAL: "technical" };
+export const RESULT_MODE_LABELS = {
+  overall: "Compliance Result",
+  technical: "Technical Result",
+};
+
+export const COMPLIANCE_RESULTS = {
+  OPTED_OUT: "Opted Out",
+  DID_NOT_OPT_OUT: "Did Not Opt Out",
+  INCONCLUSIVE: "Inconclusive",
+  NONE: "None",
 };
 
 const FAMILY_LABELS = {
@@ -37,26 +60,13 @@ const FAMILY_LABELS = {
   gpp: "GPP",
 };
 
-const TOP_LEVEL_ALLOWED_STATUSES = {
-  usps: new Set([
-    "opted_out",
-    "did_not_opt_out",
-    "invalid_missing",
-    "not_applicable",
-  ]),
-  optanonConsent: new Set([
-    "opted_out",
-    "did_not_opt_out",
-    "invalid_missing",
-  ]),
-  wellKnown: new Set(["opted_out", "did_not_opt_out", "invalid"]),
-};
-
-const GPP_ALLOWED_STATUSES = new Set([
+const ALLOWED_STATUSES = new Set([
   "opted_out",
   "did_not_opt_out",
-  "invalid_missing",
   "not_applicable",
+  "invalid",
+  "missing",
+  "invalid_missing",
 ]);
 
 const GPP_ALLOWED_FIELDS = new Set(Object.keys(FIELD_ORDER));
@@ -152,6 +162,10 @@ function normalizeStatus(rawStatus) {
       return "opted_out";
     case "did not opt out":
       return "did_not_opt_out";
+    case "missing":
+      return "missing";
+    case "none":
+      return "none";
     case "invalid missing":
     case "invalid or missing":
     case "invalid and missing":
@@ -165,16 +179,21 @@ function normalizeStatus(rawStatus) {
   }
 }
 
-const COMPLIANCE_RESULT_NA = "Not Applicable/Invalid/Missing";
-
 function normalizeComplianceResult(rawResult) {
   const trimmed = String(rawResult ?? "").trim();
-  if (!trimmed) return COMPLIANCE_RESULT_NA;
-  const key = toComparisonKey(trimmed).replace(/\b(or|and)\b\s*/g, "").replace(/\s+/g, " ").trim();
-  if (key === "not applicable invalid missing") return COMPLIANCE_RESULT_NA;
-  if (key === "likely does not honor gpc") return "Likely Does Not Honor GPC";
-  if (key === "likely honors gpc") return "Likely Honors GPC";
-  return trimmed;
+  switch (toComparisonKey(trimmed).replace(/ /g, "")) {
+    case "optedout":
+      return COMPLIANCE_RESULTS.OPTED_OUT;
+    case "didnotoptout":
+      return COMPLIANCE_RESULTS.DID_NOT_OPT_OUT;
+    case "inconclusive":
+    case "inconsistent":
+      return COMPLIANCE_RESULTS.INCONCLUSIVE;
+    case "none":
+      return COMPLIANCE_RESULTS.NONE;
+    default:
+      return trimmed;
+  }
 }
 
 function collectTopLevelClassification(entries, errors, family, value) {
@@ -193,7 +212,9 @@ function collectTopLevelClassification(entries, errors, family, value) {
   
   const status = normalizeStatus(rawStatus);
 
-  if (!TOP_LEVEL_ALLOWED_STATUSES[family]?.has(status)) {
+  if (status === "none") return;
+
+  if (!ALLOWED_STATUSES.has(status)) {
     errors.push(`${family} has unsupported status "${rawStatus}".`);
     return;
   }
@@ -248,7 +269,8 @@ function collectGppClassification(entries, errors, value) {
       );
       return;
     }
-    if (!GPP_ALLOWED_STATUSES.has(status)) {
+    if (status === "none") return;
+    if (!ALLOWED_STATUSES.has(status)) {
       errors.push(
         `gpp classification [${index}] has unsupported status "${rawStatus}".`
       );
@@ -341,7 +363,8 @@ export function parseSchemaClassificationCell(rawValue) {
     tokens: [],
     labels: {},
     descriptions: {},
-    complianceResult: COMPLIANCE_RESULT_NA,
+    complianceResult: "",
+    technicalResult: "",
     parseError: null,
   };
 
@@ -391,6 +414,8 @@ export function parseSchemaClassificationCell(rawValue) {
 
   // Extract the new complianceResult field (falling back if missing)
   const complianceResult = normalizeComplianceResult(parsed.complianceResult);
+  // GPP and OptanonConsent only, before comparing with the Well-Known file.
+  const technicalResult = normalizeComplianceResult(parsed.technicalResult);
 
   return {
     parsed,
@@ -399,6 +424,7 @@ export function parseSchemaClassificationCell(rawValue) {
     labels,
     descriptions,
     complianceResult, // Export it here
+    technicalResult,
     parseError: errors.length > 0 ? errors.join(" ") : null,
   };
 }
@@ -407,36 +433,45 @@ export function getSchemaClassificationForRow(row) {
   return parseSchemaClassificationCell(row?.[SCHEMA_CLASSIFICATION_COLUMN]);
 }
 
-/**
- * Families that represent an actual opt-out outcome after a GPC signal.
- * Well-known is intentionally excluded: a `/.well-known/gpc.json` file is the
- * site *declaring* GPC support, which is a separate compliance dimension from
- * whether the site actually honored the signal. It must not factor into the
- * non-compliant determination.
- */
-const OPT_OUT_FAMILIES = new Set(["usps", "optanonConsent", "gpp"]);
+/** The overall or technical result of a parsed row, depending on the mode. */
+export function getResultForMode(schema, mode) {
+  return mode === RESULT_MODES.TECHNICAL ? schema?.technicalResult : schema?.complianceResult;
+}
 
-/**
- * Returns true if the site's top-level complianceResult explicitly states
- * that it likely does not honor the Global Privacy Control.
- */
 export function isSchemaRowNonCompliant(schemaResult) {
-  // 1. Check the new top-level field first (for new data)
-  if (
-    schemaResult?.complianceResult && 
-    schemaResult.complianceResult !== COMPLIANCE_RESULT_NA &&
-    schemaResult.complianceResult !== "Unknown"
-  ) {
-    return schemaResult.complianceResult === "Likely Does Not Honor GPC";
-  }
+  return schemaResult?.complianceResult === COMPLIANCE_RESULTS.DID_NOT_OPT_OUT;
+}
 
-  // 2. Fallback to the legacy check (for historical data & Before After Breakdown charts)
-  return (
-    Array.isArray(schemaResult?.entries) &&
-    schemaResult.entries.some(
-      (entry) =>
-        OPT_OUT_FAMILIES.has(entry.family) &&
-        entry.status === "did_not_opt_out"
-    )
+/**
+ * Whether a parsed row matches a signal filter token. "none" matches rows with
+ * no entry for that signal (or GPP section and field); "other" matches any
+ * status that is neither opted_out nor did_not_opt_out, including "none".
+ */
+export function schemaMatchesToken(schema, token) {
+  const target = parseSchemaToken(token);
+  if (!target || !schema?.parsed) return false;
+  if (target.status !== "none" && target.status !== "other") {
+    return schema.tokens.includes(token);
+  }
+  const prefix = token.slice(0, token.lastIndexOf("|") + 1);
+  const found = schema.tokens.find((t) => t.startsWith(prefix));
+  if (!found) return true;
+  return target.status === "other" &&
+    !["opted_out", "did_not_opt_out"].includes(parseSchemaToken(found).status);
+}
+
+/** Every selectable filter token for the signals and GPP sections in the data. */
+export function expandSchemaTokens(tokens) {
+  const prefixes = new Set(["usps|", "optanonConsent|", "wellKnown|"]);
+  for (const token of tokens) {
+    const parsed = parseSchemaToken(token);
+    if (parsed?.family !== "gpp") continue;
+    Object.keys(FIELD_ORDER).forEach((field) => prefixes.add(`gpp|${parsed.state}|${field}|`));
+  }
+  const all = [...prefixes].flatMap((prefix) =>
+    [...SIGNAL_STATUSES, "other"]
+      .filter((status) => !(prefix === "optanonConsent|" && status === "not_applicable"))
+      .map((status) => prefix + status)
   );
+  return sortSchemaTokens(all);
 }

@@ -1,14 +1,17 @@
-import { useMemo, useState, useEffect } from "react";
-import { parseSchemaToken, getSchemaTokenLabel } from "../utils/schemaClassification.js";
+import { Fragment, useMemo, useState, useEffect } from "react";
+import { parseSchemaToken, OTHER_STATUSES, STATUS_LABELS } from "../utils/schemaClassification.js";
 import Tooltip from "./Tooltip.jsx";
 import { STATUS_COLOR_PALETTES } from "../utils/colorPalettes.js";
 import { formatStateLabel, crawlStateToGppState } from "../utils/stateLabels.js";
 
+// GPP has its own card, rendered between OptanonConsent and Well-Known.
 const FAMILY_CONFIG = [
-  { key: "usps",           label: "USPS",                icon: "🔒" },
   { key: "optanonConsent", label: "OptanonConsent Cookie", icon: "🍪" },
   { key: "wellKnown",      label: "Well-Known Endpoint",  icon: "🌐" },
+  { key: "usps",           label: "USPS",                icon: "🔒" },
 ];
+
+const USPS_WARNING = "The US Privacy String is a deprecated signal. It is shown for reference and does not count toward the Compliance Result.";
 
 const GPP_STATE_NAMES = {
   US: "usnat",
@@ -42,14 +45,6 @@ function fieldsForState(state) {
   return normalizeStateCode(state) === "US" ? NAT_ALL_FIELDS : stateFieldsForState(state);
 }
 
-const STATUS_CONFIG = [
-  { key: "opted_out",       label: "Opted Out",      cls: "sfp__pill--green" },
-  { key: "did_not_opt_out", label: "Did Not Opt Out",cls: "sfp__pill--red"   },
-  { key: "invalid_missing", label: "Invalid or Missing",cls: "sfp__pill--amber" },
-  { key: "invalid",         label: "Invalid",        cls: "sfp__pill--amber" },
-  { key: "not_applicable",  label: "Not Applicable", cls: "sfp__pill--grey"  },
-];
-
 const GPP_FIELD_SHORT = {
   SaleOptOut:                "Sale",
   SharingOptOut:             "Sharing",
@@ -75,29 +70,24 @@ function usnatTableFieldNote(field, tableState) {
 
 const FAMILY_DESCRIPTIONS = {
   usps: "The US Privacy String (USPS) is a legacy consent signal used by sites to communicate a user's privacy choices.",
-  optanonConsent: "The OptanonConsent cookie is OneTrust's mechanism for storing and communicating a user's consent preferences across a site.",
-  wellKnown: "The well-known endpoint is a file sites publish to declare their GPC policy — whether they intend to honor opt-out signals.",
+  optanonConsent: "The OptanonConsent cookie is OneTrust's record of consent preferences. It counts as technical evidence.",
+  wellKnown: "A file where a site declares whether it honors GPC. It is a declaration, not observed behavior, and is compared against the technical evidence.",
   gpp: "The Global Privacy Platform (GPP) string is a standardized consent signal covering multiple US state privacy laws, with separate sections per state.",
 };
 
 const STATUS_DESCRIPTIONS = {
-  usps: {
-    opted_out: "The site opted the user out of sale after receiving the GPC signal.",
-    did_not_opt_out: "The site did not opt the user out of sale after receiving the GPC signal.",
-    invalid_missing: "USPS string was invalid or missing after the GPC signal.",
-    not_applicable: "USPS declares this privacy regulation is not applicable to this site.",
-  },
-  optanonConsent: {
-    opted_out: "OptanonConsent cookie was updated to reflect opt-out after the GPC signal.",
-    did_not_opt_out: "OptanonConsent cookie was not updated after the GPC signal.",
-    invalid_missing: "OptanonConsent cookie was invalid or missing after the GPC signal.",
-  },
-  wellKnown: {
-    opted_out: "The well-known endpoint signals this site honors GPC.",
-    did_not_opt_out: "The well-known endpoint signals the site does not honor GPC — this likely means GPC is not applicable to the site rather than non-compliance.",
-    invalid_missing: "The well-known endpoint was missing or invalid after the GPC signal.",
-    not_applicable: "The well-known endpoint declares GPC is not applicable to this site.",
-  },
+  opted_out: "The signal shows an opt-out.",
+  did_not_opt_out: "The signal shows no opt-out.",
+  other: "Not Applicable, Invalid, Missing or None.",
+  not_applicable: "The signal says the opt-out does not apply.",
+  invalid: "The value is invalid or cannot be decoded.",
+  missing: "Present before the GPC signal and absent after it.",
+  none: "Not found before or after the GPC signal.",
+};
+const WELL_KNOWN_DESCRIPTIONS = {
+  ...STATUS_DESCRIPTIONS,
+  opted_out: "The file declares that the site honors GPC.",
+  did_not_opt_out: "The file declares that the site does not honor GPC.",
 };
 
 function familyTokens(allTokens, family) {
@@ -146,54 +136,70 @@ function PowerToggle({ on, onClick, label }) {
   );
 }
 
-function StatusPills({ subset, selectedSet, onToggle, size, descriptions = {} }) {
-  const visible = STATUS_CONFIG.filter((s) => statusTokens(subset, s.key).length > 0);
+function WarningIcon() {
   return (
-    <div className="sfp__statuses">
-      {visible.map(({ key: sk, label: sl, cls }) => {
-        const st = statusTokens(subset, sk);
-        const allOn = st.length > 0 && st.every((t) => selectedSet.has(t));
-        const anyOn = st.some((t) => selectedSet.has(t));
-        const siblingTokens = visible
-          .filter((s) => s.key !== sk)
-          .flatMap((s) => statusTokens(subset, s.key));
-        const color = (STATUS_COLOR_PALETTES[sk] && STATUS_COLOR_PALETTES[sk][0]) || "#666";
-        const activeBg = allOn ? `${color}22` : undefined;
-        const textColor = allOn ? "#07122b" : color;
-        const desc = descriptions[sk];
-        const btn = (
-          <button
-            className={[
-              "sfp__status-pill",
-              cls,
-              size === "sm" ? "sfp__status-pill--sm" : "",
-              allOn ? "sfp__status-pill--on" : "",
-              anyOn && !allOn ? "sfp__status-pill--partial" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            onClick={() => onToggle(st, allOn, siblingTokens)}
-            style={{
-              borderColor: color,
-              color: textColor,
-              background: activeBg,
-            }}
-          >
-            {sl}
-            {anyOn && !allOn ? " ◑" : ""}
-          </button>
+    <svg width="14" height="14" fill="#b45309" viewBox="0 0 16 16" aria-hidden="true" style={{ display: "block" }}>
+      <path d="M8.982 1.566a1.13 1.13 0 0 0-1.964 0L.165 13.233c-.457.778.091 1.767.982 1.767h13.706c.891 0 1.439-.99.982-1.767zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z" />
+    </svg>
+  );
+}
+
+// The arrow next to Other shows or hides a button for each value inside Other.
+function StatusPills({ tokenFor, selectedSet, onToggle, size, label, descriptions = STATUS_DESCRIPTIONS }) {
+  const all = ["opted_out", "did_not_opt_out", "other", ...OTHER_STATUSES]
+    .map((status) => ({ status, token: tokenFor(status) }))
+    .filter((o) => o.token);
+  const hasSpecific = all.some((o) => OTHER_STATUSES.includes(o.status) && selectedSet.has(o.token));
+  // Starts open when a specific value is already selected (e.g. from the URL).
+  const [open, setOpen] = useState(hasSpecific);
+  const shown = all.filter((o) => open || !OTHER_STATUSES.includes(o.status));
+  const sizeClass = size === "sm" ? " sfp__status-pill--sm" : "";
+
+  return (
+    <div className={size === "sm" ? "sfp__gpp-field-pills" : "sfp__statuses"}>
+      {shown.map(({ status, token }) => {
+        const active = selectedSet.has(token);
+        const color = STATUS_COLOR_PALETTES[status][0];
+        const pill = (
+          <Tooltip content={descriptions[status]} position="top">
+            <button
+              type="button"
+              className={status === "other" ? "sfp__other-label" : `sfp__status-pill${sizeClass}${active ? " sfp__status-pill--on" : ""}`}
+              aria-pressed={active}
+              onClick={() => onToggle([token], active, all.map((o) => o.token).filter((t) => t !== token))}
+              style={status === "other" ? undefined : { borderColor: color, color: active ? "#07122b" : color, background: active ? `${color}22` : undefined }}
+            >
+              {STATUS_LABELS[status]}
+            </button>
+          </Tooltip>
         );
-        return desc ? (
-          <Tooltip key={sk} content={desc} position="top">{btn}</Tooltip>
-        ) : (
-          <span key={sk}>{btn}</span>
+        if (status !== "other") return <Fragment key={status}>{pill}</Fragment>;
+        // One oval holding two buttons: the filter itself and a narrow arrow.
+        return (
+          <span
+            key={status}
+            className={`sfp__status-pill${sizeClass} sfp__other-pill${active || (!open && hasSpecific) ? " sfp__status-pill--on" : ""}`}
+            style={{ borderColor: color, color: active ? "#07122b" : color, background: active ? `${color}22` : undefined }}
+          >
+            {pill}
+            <button
+              type="button"
+              // Stays highlighted while a hidden value is still selected.
+              className={`sfp__other-arrow${!open && hasSpecific ? " sfp__other-arrow--active" : ""}`}
+              aria-expanded={open}
+              aria-label={`${open ? "Hide" : "Show"} the values in Other for ${label}`}
+              onClick={() => setOpen((v) => !v)}
+            >
+              {open ? "▴" : "▾"}
+            </button>
+          </span>
         );
       })}
     </div>
   );
 }
 
-function GppCard({ tokens, selectedSet, onToggleFamily, onAdd, onRemove, onReplace, labels, isOn, geoStates, viewMode }) {
+function GppCard({ tokens, selectedSet, onToggleFamily, onAdd, onRemove, onReplace, onTogglePills, isOn, geoStates, viewMode }) {
   const gppMap = useMemo(() => partitionGpp(tokens), [tokens]);
   const states = useMemo(() => {
     const all = sortedStates(gppMap);
@@ -207,21 +213,12 @@ function GppCard({ tokens, selectedSet, onToggleFamily, onAdd, onRemove, onRepla
     const expectedTokens = [];
     const orderedFields = fieldsForState(state);
     orderedFields.forEach((field) => {
-      ["opted_out", "did_not_opt_out", "invalid_missing", "not_applicable"].forEach((sk) => {
+      ["opted_out", "did_not_opt_out", "other", ...OTHER_STATUSES].forEach((sk) => {
         expectedTokens.push(stateObj[field]?.[sk] || `gpp|${state}|${field}|${sk}`);
       });
     });
     return expectedTokens;
   };
-
-  function toggleSingleToken(token, isActive, siblingTokens) {
-    if (viewMode === "table" && !isActive && siblingTokens?.length > 0) {
-      onReplace([token], siblingTokens);
-      return;
-    }
-    if (isActive) onRemove([token]);
-    else onAdd([token]);
-  }
 
   function toggleState(state) {
     const stateTokens = getExpectedTokensForState(state);
@@ -316,45 +313,13 @@ function GppCard({ tokens, selectedSet, onToggleFamily, onAdd, onRemove, onRepla
                               </Tooltip>
                             )}
                           </span>
-                          <div className="sfp__gpp-field-pills">
-                            {(() => {
-                              const fieldStatuses = STATUS_CONFIG.filter((sc) =>
-                                ["opted_out", "did_not_opt_out", "invalid_missing", "not_applicable"].includes(sc.key)
-                              );
-                              const fieldToken = (sk) => stateObj[field]?.[sk] || `gpp|${state}|${field}|${sk}`;
-                              return fieldStatuses.map(({ key: sk, label: sl, cls }) => {
-                              const token = fieldToken(sk);
-                              const active = selectedSet.has(token);
-                              const siblingTokens = fieldStatuses
-                                .filter((sc) => sc.key !== sk)
-                                .map((sc) => fieldToken(sc.key));
-                              const color = (STATUS_COLOR_PALETTES[sk] && STATUS_COLOR_PALETTES[sk][0]) || "#666";
-                              return (
-                                <Tooltip
-                                  key={sk}
-                                  content={labels[token] || getSchemaTokenLabel(token)}
-                                  position="top"
-                                >
-                                  <button
-                                    className={[
-                                      "sfp__status-pill sfp__status-pill--sm",
-                                      cls,
-                                      active ? "sfp__status-pill--on" : "",
-                                    ].join(" ")}
-                                    onClick={() => toggleSingleToken(token, active, siblingTokens)}
-                                    style={{
-                                      borderColor: color,
-                                      color: active ? "#07122b" : color,
-                                      background: active ? `${color}22` : undefined,
-                                    }}
-                                  >
-                                    {sl}
-                                  </button>
-                                </Tooltip>
-                              );
-                              });
-                            })()}
-                          </div>
+                          <StatusPills
+                            size="sm"
+                            label={`${GPP_STATE_NAMES[state] || state} ${GPP_FIELD_SHORT[field]}`}
+                            tokenFor={(sk) => stateObj[field]?.[sk] || `gpp|${state}|${field}|${sk}`}
+                            selectedSet={selectedSet}
+                            onToggle={onTogglePills}
+                          />
                         </div>
                         );
                       })}
@@ -378,7 +343,7 @@ export default function SchemaFilterPanel({
   viewMode,
 }) {
   const [expandedFamilies, setExpandedFamilies] = useState(new Set());
-  const { tokens, labels } = schemaFilterMeta;
+  const { tokens } = schemaFilterMeta;
 
   const selectedSet = useMemo(
     () => new Set(selectedSchemaTokens),
@@ -479,19 +444,25 @@ export default function SchemaFilterPanel({
       {FAMILY_CONFIG.map(({ key, label, icon }) => {
         const ft = familyTokens(tokens, key);
         const isOn = expandedFamilies.has(key);
-        return (
+        const card = (
           <div
-            key={key}
             className={`sfp__family-card ${isOn ? "sfp__family-card--on" : ""}`}
             style={{ margin: 0, boxSizing: "border-box", overflow: "hidden", width: "100%" }}
           >
             <div className="sfp__family-header" style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-              <div style={{ flex: "1 1 0%", minWidth: 0 }}>
+              <div className="sfp__family-name">
                 <Tooltip content={FAMILY_DESCRIPTIONS[key]} position="top">
                   <span className="sfp__family-label" style={{ whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", display: "block" }}>
                     {icon} {label}
                   </span>
                 </Tooltip>
+                {key === "usps" && isOn && (
+                  <Tooltip content={USPS_WARNING} position="top">
+                    <span role="img" aria-label={USPS_WARNING} style={{ display: "block", cursor: "help" }}>
+                      <WarningIcon />
+                    </span>
+                  </Tooltip>
+                )}
               </div>
               <div style={{ flexShrink: 0 }}>
                 <PowerToggle
@@ -503,28 +474,36 @@ export default function SchemaFilterPanel({
             </div>
             {isOn && (
               <StatusPills
-                subset={ft}
+                tokenFor={(sk) => statusTokens(ft, sk)[0]}
+                label={label}
                 selectedSet={selectedSet}
                 onToggle={toggleStatusPills}
-                descriptions={STATUS_DESCRIPTIONS[key] || {}}
+                descriptions={key === "wellKnown" ? WELL_KNOWN_DESCRIPTIONS : STATUS_DESCRIPTIONS}
               />
             )}
           </div>
         );
+        return (
+          <Fragment key={key}>
+            {card}
+            {key === "optanonConsent" && (
+              <GppCard
+                tokens={familyTokens(tokens, "gpp")}
+                selectedSet={selectedSet}
+                onToggleFamily={toggleFamily}
+                onAdd={add}
+                onRemove={remove}
+                onReplace={replaceStatus}
+                onTogglePills={toggleStatusPills}
+                isOn={expandedFamilies.has("gpp")}
+                geoStates={geoStates}
+                viewMode={viewMode}
+              />
+            )}
+          </Fragment>
+        );
       })}
 
-      <GppCard
-        tokens={familyTokens(tokens, "gpp")}
-        selectedSet={selectedSet}
-        onToggleFamily={toggleFamily}
-        onAdd={add}
-        onRemove={remove}
-        onReplace={replaceStatus}
-        labels={labels}
-        isOn={expandedFamilies.has("gpp")}
-        geoStates={geoStates}
-        viewMode={viewMode}
-      />
     </div>
   );
 }
